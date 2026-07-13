@@ -1,0 +1,114 @@
+{% extends "aipo_app/base.html" %}
+{% load static %}
+
+{% block title %}
+    {% if step == "preview" %}Map Fields: {{ tab_name }}{% else %}Interactive Mapper{% endif %}
+{% endblock %}
+
+{% block content %}
+<div style="padding: 1.5rem 2rem; max-width: 1400px; margin: 0 auto;">
+
+    {% if mapping %}
+        <h1 style="margin: 0.4rem 0 0.25rem;">Edit Mapping: {{ mapping.name }}</h1>
+    {% elif checklist %}
+        <h1 class="mapper-page-title" style="text-align: center; margin-bottom: 20px;">
+            New Template Mapping for {{ expense_requirement.expense_type.name }}: {{ expense_requirement.requirement_kind }}
+        </h1>
+    {% else %}
+        <h1 style="margin: 0 0 0.25rem;">Interactive Template Mapper</h1>
+    {% endif %}
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-success">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    {% if step == "form" %}
+        {% include "template_mapping/_mapper_form.html" %}
+    {% elif step == "preview" %}
+        {% include "template_mapping/_mapper_preview.html" %}
+        {% include "template_mapping/_mapper_modals.html" %}
+    {% endif %}
+
+</div>
+
+<div class="site-toast" id="siteToast">
+    <div class="site-toast-card">
+        <div>
+            <div class="site-toast-title" id="siteToastTitle">Template saved</div>
+            <div class="site-toast-text" id="siteToastText">
+                Your template mapping has been saved successfully.
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="custom-modal-backdrop" id="leaveWarningModal">
+    <div class="custom-confirm-modal">
+        <div class="custom-confirm-icon">!</div>
+
+        <h2 class="custom-confirm-title">Leave template setup?</h2>
+
+        <p class="custom-confirm-text">
+            You have not finished saving this template yet.
+        </p>
+
+        <p class="custom-confirm-text">
+            If you leave now, this requirement will remain set to <strong>Upload</strong>,
+            and your unsaved template setup may be lost.
+        </p>
+
+        <div class="custom-confirm-actions">
+            <button type="button" class="btn btn-secondary" id="stayOnMapperBtn">Cancel</button>
+            <button type="button" class="btn btn-danger-soft" id="leaveMapperBtn">Leave Anyway</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<link rel="stylesheet" href="{% static 'template_mapping/css/interactive_mapper.css' %}">
+
+{% if step == "form" %}
+<script type="application/json" id="mapper-config">
+{
+    "step": "form",
+    "tabsUrl": "{% url 'template_mapping:fetch_tabs_ajax' %}",
+    "listUrl": "{% if checklist %}{% url 'template_mapping:mapping_list' checklist.id expense_requirement.id %}{% elif mapping %}{% url 'template_mapping:mapping_list' mapping.checklist_id mapping.expense_requirement_id %}{% else %}/{% endif %}"
+}
+</script>
+
+{% elif step == "preview" %}
+<script type="application/json" id="mapper-config">
+{
+    "step": "preview",
+    "existing": {{ existing_json|safe|default:"{}" }},
+    "csrfToken": "{{ csrf_token }}",
+    "mappingId": {% if mapping %}{{ mapping.id }}{% else %}null{% endif %},
+    "listUrl": "{% if checklist %}{% url 'template_mapping:mapping_list' checklist.id expense_requirement.id %}{% elif mapping %}{% url 'template_mapping:mapping_list' mapping.checklist_id mapping.expense_requirement_id %}{% else %}/{% endif %}",
+    "sheetUrl": "{{ sheet_url|escapejs }}",
+    "templateType": "{{ template_type|escapejs }}",
+    "name": "{{ name|escapejs }}",
+    "fileFormat": "{{ file_format|escapejs|default:'sheet' }}",
+    "checklistId": {% if checklist %}{{ checklist.id }}{% elif mapping %}{{ mapping.checklist_id }}{% else %}null{% endif %},
+    "expenseRequirementId": {% if expense_requirement %}{{ expense_requirement.id }}{% elif mapping %}{{ mapping.expense_requirement_id }}{% else %}null{% endif %},
+    "sheetMeta": {
+        "sheet_id": "{{ sheet_id|escapejs }}",
+        "tab_name": "{{ tab_name|escapejs }}",
+        "template_type": "{{ template_type|escapejs }}",
+        "name": "{{ name|escapejs }}",
+        "file_format": "{{ file_format|escapejs|default:'sheet' }}",
+        "checklist_id": {% if checklist %}{{ checklist.id }}{% elif mapping %}{{ mapping.checklist_id }}{% else %}null{% endif %},
+        "expense_requirement_id": {% if expense_requirement %}{{ expense_requirement.id }}{% elif mapping %}{{ mapping.expense_requirement_id }}{% else %}null{% endif %}
+    }
+}
+</script>
+{% endif %}
+
+<script src="{% static 'template_mapping/js/interactive_mapper.js' %}"></script>
+{% endblock %}

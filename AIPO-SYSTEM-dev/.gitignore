@@ -1,0 +1,29 @@
+# Virtual Environments
+venv/
+.venv/
+
+# Django
+db.sqlite3
+
+# Environment Variables
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# VS Code
+.vscode/
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+credentials/
+*.json
+
+.env
+
+token.pickle
+*.pickle

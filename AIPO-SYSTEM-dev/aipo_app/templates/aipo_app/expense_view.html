@@ -1,0 +1,250 @@
+{% extends 'aipo_app/base.html' %}
+
+{% block title %}{{ project.name }} - {{p_expense}}{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <div>
+        {% if messages %}
+            {% for m in messages %}
+                {{ m }}
+            {% endfor %}
+        {% endif %}
+        {{ notice }}
+    </div>
+    <div>
+        <div class="page-header-row">
+            <div>
+                <h1 class="page-title">{{ p_expense }}</h1>
+            </div>
+
+            <div style="display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap;">
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    onclick="openEditExpenseModal()">
+                    Edit Expense
+                </button>
+
+                {% if p_expense.drive_link %}
+                    <a
+                        href="https://drive.google.com/drive/folders/{{ p_expense.drive_link }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-secondary">
+                        📁 Open Drive
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <section class="card">
+            <h2 class="card-title">Expense Details</h2>
+
+            <div class="info-box">
+                <div class="info-row">
+                    <div class="info-label">Project</div>
+                    <div class="info-value">{{ project.name }}</div>
+                </div>
+
+                <div class="info-row">
+                    <div class="info-label">Reporting Period</div>
+                    <div class="info-value">
+                        {{ p_expense.reporting_period.name }}
+                        ({{ p_expense.reporting_period.beginning_date|date:"M d, Y" }}
+                        -
+                        {{ p_expense.reporting_period.end_date|date:"M d, Y" }})
+                    </div>
+                </div>
+
+                <div class="info-row">
+                    <div class="info-label">Expense Type</div>
+                    <div class="info-value">
+                        {{ p_expense.expense_type }}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="card" style="padding:0; overflow:hidden;">
+            <div style="overflow-x:auto;">
+                <table class="pf-table">
+                    <thead>
+                        <tr>
+                            <th>In Drive?</th>
+                            <th>Requirement Type</th>
+                            <th>File Name</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for pef in p_expense_files %}
+                        <tr>
+                            <td>
+                            {% if pef.is_fulfilled %}
+                                <span class="status-badge status-present">Present</span>
+                            {% else %}
+                                <span class="status-badge status-absent">Absent</span>
+                            {% endif %}
+                            </td>
+                            <td>{{pef.expense_requirement}}</td>
+                            <td id="file_name-{{pef.expense_requirement}}">
+                            {% if pef.file_name %}
+                                {{pef.file_name}}
+                            {% else %}
+                                File Unavailable
+                            {% endif %}
+                            </td>
+                            <td>
+                                <div class="action-btn">
+                                    {% if pef.expense_requirement.template_mappings.all.0 %}
+                                        {% if pef.is_fulfilled %}
+                                            <a href="{% url 'documents_batch_process' project.pk p_expense.pk pef.pk %}"><button id="regenerate-{{pef.expense_requirement}}" class="regenerate btn btn-secondary btn-sm">REGENERATE</button></a>
+                                        {% else %}
+                                            <a href="{% url 'documents_batch_process' project.pk p_expense.pk pef.pk %}"><button id="generate-{{pef.expense_requirement}}" class="generate btn btn-secondary btn-sm">GENERATE</button></a>
+                                        {% endif %}
+                                    {% else %}
+                                        {% if pef.is_fulfilled %}
+                                            <button id="reupload-{{pef.expense_requirement}}" class="reupload btn btn-secondary btn-sm">REPLACE</button>
+                                        {% else %}
+                                            <button id="upload-{{pef.expense_requirement}}" class="upload btn btn-secondary btn-sm">UPLOAD</button>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+
+                                {% if pef.is_fulfilled %}
+                                    <a id="killSwitch" href="{% url 'delete_project_file' project.pk p_expense.pk pef.pk %}"><button type="button" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure you want to delete this file?')">DELETE</button></a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay" id="uploadFileOverlay" onclick="closeUploadModal()"></div>
+    <div class="overlay" id="editExpenseOverlay" onclick="closeEditExpenseModal()"></div>
+
+    <div class="modal" id="uploadFileModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span id="upload-title" class="modal-title">Uploading File</span>
+                <button class="sidebar-close" onclick="closeUploadModal()" >✕</button>
+            </div>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <input id="fileupload" type="hidden" name="file_to_be_uploaded" value="WAIT">
+
+                <div class="modal-body">
+                    <div class="modal-field">
+                        <label class="form-label">Requirement</label>
+                        <p id="fileRequirementType" class="requirement-text"></p>
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">Other Notes:</label>
+                        <p id="file-notice" class="requirement-text"></p>
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">Upload File</label>
+                        <input type="file" name="file" class="form-input">
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeUploadModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary" name="form_type" value="uploadfile">Upload</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="editExpenseModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="modal-title">Editting Expense...</span>
+                <button class="sidebar-close" onclick="closeEditExpenseModal()" >✕</button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_p_expense_form.new_name.label }}</label>
+                        {{ edit_p_expense_form.new_name }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeEditExpenseModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary"  name="form_type" value="editexpense">Edit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div style="margin-top: 24px;">
+        <a href="{% url 'project_view' project.pk %}" class="btn btn-secondary">Return to Project</a>
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const uploadbuttons = document.querySelectorAll(".upload");
+const reuploadbuttons = document.querySelectorAll(".reupload");
+const editUModalTitle = document.getElementById("upload-title");
+const editUploadInput = document.getElementById("fileupload");
+const editTitleUploadInput = document.getElementById("fileRequirementType");
+const noticeFilePresent = document.getElementById("file-notice");
+
+function linkUpload(e) {
+    const clickedbutton = e.currentTarget;
+    editUploadInput.setAttribute('value',clickedbutton.id.replace('upload-',''));
+    editTitleUploadInput.innerText = "For " + clickedbutton.id.replace('upload-','');
+    editUModalTitle.innerText = "Uploading File";
+    noticeFilePresent.innerText = "PDF files only";
+    openUploadModal();
+}
+
+function linkReupload(e) {
+    const clickedbutton = e.currentTarget;
+    editUploadInput.setAttribute('value',clickedbutton.id.replace('reupload-',''));
+    editTitleUploadInput.innerText = "For " + clickedbutton.id.replace('reupload-','');
+    editUModalTitle.innerText = "Reuploading File";
+    const PFfileName = document.getElementById("file_name-" + clickedbutton.id.replace('reupload-',''));
+    noticeFilePresent.innerText = "This will replace already existing file ("+PFfileName.innerText+") that fulfills the requirement. PDF files only";
+    openUploadModal();
+}
+
+uploadbuttons.forEach(uploadbutton => {
+    uploadbutton.addEventListener('click', linkUpload);
+});
+
+reuploadbuttons.forEach(reuploadbutton => {
+    reuploadbutton.addEventListener('click', linkReupload);
+});
+
+function openUploadModal() {
+    document.getElementById("uploadFileModal").classList.add("active");
+    document.getElementById("uploadFileOverlay").classList.add("active");
+}
+
+function closeUploadModal() {
+    document.getElementById("uploadFileModal").classList.remove("active");
+    document.getElementById("uploadFileOverlay").classList.remove("active");
+}
+
+function openEditExpenseModal() {
+    document.getElementById("editExpenseModal").classList.add("active");
+    document.getElementById("editExpenseOverlay").classList.add("active");
+}
+
+function closeEditExpenseModal() {
+    document.getElementById("editExpenseModal").classList.remove("active");
+    document.getElementById("editExpenseOverlay").classList.remove("active");
+}
+</script>
+{% endblock %}

@@ -1,0 +1,85 @@
+{# ── JSON data payloads ── #}
+<script type="application/json" id="suggested-fields-json">{{ suggested_fields_json|safe }}</script>
+<script type="application/json" id="sheet-data-json">{{ sheet_preview_json|safe|default:"{}" }}</script>
+
+{# ── top bar ── #}
+<div class="mapper-topbar">
+  <p class="mapper-topbar-tab">
+    Tab: <strong>{{ tab_name }}</strong>
+    {% if tabs|length > 1 %}
+      &nbsp;|&nbsp; Switch tab:
+      <select id="tabSwitcher" onchange="switchTab(this.value)" class="mapper-tab-switcher">
+        {% for t in tabs %}
+          <option value="{{ t }}" {% if t == tab_name %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+    {% endif %}
+  </p>
+  <a href="{% if mapping %}{% url 'template_mapping:interactive_mapper_edit' mapping.id %}{% else %}{% url 'template_mapping:interactive_mapper' %}{% if checklist %}?checklist_id={{ checklist.id }}&expense_requirement_id={{ expense_requirement.id }}{% endif %}{% endif %}"
+     class="btn-change-sheet">Change Sheet</a>
+</div>
+
+{# ── main mapper (two columns) ── #}
+<div class="mapper-container">
+
+  {# ── LEFT: editable fields panel ── #}
+  <div class="fields-panel">
+
+    <div class="fields-header">
+      <h2 class="card-title" style="margin:0;">Fields to Map</h2>
+      <button id="add-custom-field-btn" class="btn-primary-sm">+ Custom Field</button>
+    </div>
+
+    <div id="fields-list" class="fields-list">
+      {# populated by JS #}
+    </div>
+
+    <div class="mapped-summary">
+      <h4>Mapped So Far</h4>
+      <table>
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Cell/Range</th>
+            <th>Type</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="mapped-summary-body"></tbody>
+      </table>
+      <p id="confirm-note" class="confirm-note"></p>
+    </div>
+
+    <button id="confirm-template-btn" class="btn-primary">Confirm Template</button>
+    <button id="reset-all-btn" class="btn-danger">Reset All</button>
+
+  </div>{# end fields-panel #}
+
+  {# ── RIGHT: sheet/doc preview ── #}
+  <div class="sheet-panel">
+    <div class="sheet-header">
+      <p id="mapping-hint" class="hint">&#9432; Select a field on the left, then click the matching cell/tag</p>
+    </div>
+    <div class="scrollable">
+      {% if file_format == 'doc' %}
+         <div class="doc-preview-wrap">
+           <div>
+             <h4 class="doc-preview-section-title">Detected Document Tags</h4>
+             <div class="doc-tags-row" id="doc-tags-container">
+               {% for tag in preview_tags %}
+                 <div class="doc-tag" data-ref="{{ tag }}">{{ tag }}</div>
+               {% empty %}
+                 <div class="doc-tags-empty">No tags like [tag] or {% verbatim %}{{tag}}{% endverbatim %} found in document.</div>
+               {% endfor %}
+             </div>
+           </div>
+           <h4 class="doc-preview-section-title">Document Preview</h4>
+           <iframe src="https://docs.google.com/document/d/{{ sheet_id }}/preview" width="100%" class="doc-preview-frame"></iframe>
+         </div>
+      {% else %}
+        <table id="sheet-preview-table"></table>
+      {% endif %}
+    </div>
+  </div>{# end sheet-panel #}
+
+</div>{# end mapper-container #}

@@ -1,0 +1,100 @@
+{% extends 'aipo_app/base.html' %}
+{% block title %}Generating Attendance Sheet{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <h1 class="page-title">Generating Attendance Sheet</h1>
+    <p class="page-subtitle">Processing your attendance files. This may take a moment...</p>
+
+    <section class="card">
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <div>
+                <div class="progress-row">
+                    <span class="progress-label">Progress</span>
+                    <span class="progress-percent" id="progress-text">Starting...</span>
+                </div>
+                <div class="progress-track">
+                    <div id="progress-bar" class="progress-fill"></div>
+                </div>
+            </div>
+
+            <div>
+                <div class="status-box-label">Current Step</div>
+                <div class="status-box" id="status-box">
+                    <div id="current-status" class="status-box-text">Initializing...</div>
+                </div>
+            </div>
+
+            <div id="error-box" class="progress-error-box">
+                <div id="error-text" class="progress-error-text"></div>
+                <a href="{% url 'attendance_processor' %}" class="btn btn-secondary" style="margin-top: 1rem; display: inline-block;">Back to Attendance Processor</a>
+            </div>
+        </div>
+    </section>
+
+    <div class="progress-wait-notice" id="wait-notice">
+        <div>Do not close this page or navigate away.</div>
+    </div>
+</main>
+
+<script>
+const STAGE_PERCENT = {
+    idle: 5,
+    starting: 5,
+    converting_pdfs: 20,
+    extracting_gemini: 45,
+    extracting_ollama: 65,
+    building_workbook: 80,
+    writing_to_sheet: 90,
+    uploading_drive: 90,
+    complete: 100,
+};
+
+const STAGE_LABEL = {
+    idle: "Starting...",
+    starting: "Starting...",
+    converting_pdfs: "Converting PDF pages to images...",
+    extracting_gemini: "Extracting attendance data with Gemini...",
+    extracting_ollama: "Gemini unavailable — retrying with local Ollama model...",
+    building_workbook: "Building attendance spreadsheet...",
+    writing_to_sheet: "Writing data into the selected template sheet...",
+    uploading_drive: "Uploading sheet to Google Drive...",
+    complete: "Done!",
+};
+
+function updateProgress() {
+    fetch("{% url 'attendance_progress_api' %}")
+        .then(resp => resp.json())
+        .then(data => {
+            const status = data.status || "idle";
+
+            if (status === "error") {
+                document.getElementById('error-box').style.display = 'block';
+                document.getElementById('error-text').textContent = data.error || "Something went wrong.";
+                document.getElementById('wait-notice').style.display = 'none';
+                return;
+            }
+
+            const percentage = STAGE_PERCENT[status] ?? 5;
+            document.getElementById('progress-bar').style.width = percentage + '%';
+            document.getElementById('progress-text').textContent = percentage + '%';
+            document.getElementById('current-status').textContent = STAGE_LABEL[status] || 'Processing...';
+
+            if (status === 'complete') {
+                setTimeout(() => {
+                    window.location.href = "{% url 'attendance_processor' %}";
+                }, 500);
+                return;
+            }
+
+            setTimeout(updateProgress, 500);
+        })
+        .catch(err => {
+            console.error('Progress update failed:', err);
+            setTimeout(updateProgress, 1000);
+        });
+}
+
+updateProgress();
+</script>
+{% endblock %}

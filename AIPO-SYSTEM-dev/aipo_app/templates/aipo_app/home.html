@@ -1,0 +1,195 @@
+{% extends 'aipo_app/base.html' %}
+{% block title %}Projects{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+
+    <h1 class="page-title">Projects</h1>
+
+    {% if messages %}
+        {% for m in messages %}
+            <div class="alert {% if m.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+    {% if project_form.non_field_errors %}
+       {% for e in project_form.non_field_errors %}
+            <div class="alert alert-error">{{ e }}</div>
+        {% endfor %} 
+    {% endif %}
+
+    <div class="mp-stats-grid">
+        <div class="mp-stat-card">
+            <div class="mp-stat-label">Total Projects</div>
+            <div class="mp-stat-number">{{ count_all }}</div>
+        </div>
+        <div class="mp-stat-card">
+            <div class="mp-stat-label">Ongoing</div>
+            <div class="mp-stat-number">{{ count_ongoing }}</div>
+        </div>
+        <div class="mp-stat-card">
+            <div class="mp-stat-label">Ended</div>
+            <div class="mp-stat-number">{{ count_ended }}</div>
+        </div>
+    </div>
+
+    <form method="GET" action="{% url 'home' %}" id="searchForm" style="display:none;">
+        <input type="hidden" name="status_tab" value="{{ status_tab }}">
+        <input type="hidden" name="search_name" id="hName" value="{{ request.GET.search_name }}">
+        <input type="hidden" name="search_leader" id="hLeader" value="{{ request.GET.search_leader }}">
+        <input type="hidden" name="search_start" id="hStart" value="{{ request.GET.search_start }}">
+        <input type="hidden" name="search_end" id="hEnd" value="{{ request.GET.search_end }}">
+    </form>
+
+    <div class="mp-tabs-row">
+        <div class="mp-status-tabs">
+            <a class="mp-status-tab {% if status_tab == 'all' %}active{% endif %}" data-status="all">All <span class="mp-tab-count">{{ count_all }}</span></a>
+            <a class="mp-status-tab {% if status_tab == 'ongoing' %}active{% endif %}" data-status="ongoing">Ongoing <span class="mp-tab-count">{{ count_ongoing }}</span></a>
+            <a class="mp-status-tab {% if status_tab == 'ended' %}active{% endif %}" data-status="ended">Ended <span class="mp-tab-count">{{ count_ended }}</span></a>
+        </div>
+        <div class="mp-tab-actions">
+            <button class="mp-action-btn {% if request.GET.search_name or request.GET.search_leader or request.GET.search_start or request.GET.search_end %}mp-action-btn-active{% endif %}" id="btnFilter" type="button">Filter</button>
+        </div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+        <div style="overflow-x:auto;">
+            <table class="pf-table">
+                <thead>
+                    <tr>
+                        <th>Project Name</th>
+                        <th>Leader</th>
+                        <th>Date Created</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in projects %}
+                    <tr class="clickable-row" style="cursor:pointer;" data-url="{% url 'project_view' project_id=p.pk %}">
+                        <td>{{ p.name }}</td>
+                        <td>{{ p.leader }}</td>
+                        <td>{{ p.date_created|date:"M d, Y" }}</td>
+                        <td>
+                            {% if p.status == 'ongoing' %}
+                                <span class="status-badge status-active">Ongoing</span>
+                            {% else %}
+                                <span class="status-badge status-inactive">Ended</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" style="text-align:center;padding:2rem;color:#9ca3af;">No projects found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</main>
+
+<div id="popupBackdrop" style="display:none;position:fixed;inset:0;z-index:2999;"></div>
+
+<div id="filterPopup" class="mp-popup" style="display:none;">
+    <div class="mp-popup-head">
+        <span class="mp-popup-title">Filter Projects</span>
+        <button class="mp-popup-close" id="filterClose" type="button">✕</button>
+    </div>
+    <div class="mp-popup-body">
+        <div class="mp-popup-field">
+            <label class="mp-popup-label">Project Name</label>
+            <input type="text" class="form-input" id="fName" placeholder="Search name..." value="{{ request.GET.search_name }}">
+        </div>
+        <div class="mp-popup-field">
+            <label class="mp-popup-label">Leader</label>
+            <input type="text" class="form-input" id="fLeader" placeholder="Search leader..." value="{{ request.GET.search_leader }}">
+        </div>
+        <div class="mp-popup-field">
+            <label class="mp-popup-label">From Date</label>
+            <input type="date" class="form-input" id="fStart" value="{{ request.GET.search_start }}">
+        </div>
+        <div class="mp-popup-field">
+            <label class="mp-popup-label">To Date</label>
+            <input type="date" class="form-input" id="fEnd" value="{{ request.GET.search_end }}">
+        </div>
+    </div>
+    <div class="mp-popup-foot">
+        <button class="mp-action-btn" id="filterClear" type="button">Clear</button>
+        <button class="mp-action-btn mp-action-btn-dark" id="filterApply" type="button">Apply</button>
+    </div>
+</div>
+
+<button class="fab" onclick="openProjectModal()" aria-label="New Project">+</button>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    document.querySelectorAll('.clickable-row').forEach(row => {
+        row.addEventListener('dblclick', function () {
+            window.location.href = this.dataset.url;
+        });
+    });
+
+    document.querySelectorAll('.mp-status-tab').forEach(tab => {
+        tab.addEventListener('click', function () {
+            const params = new URLSearchParams(window.location.search);
+            params.set('status_tab', this.dataset.status);
+            window.location.href = '?' + params.toString();
+        });
+    });
+
+    let activePopup = null;
+
+    function openPopup(popupEl, anchorEl) {
+        closePopup();
+        activePopup = popupEl;
+        document.getElementById('popupBackdrop').style.display = 'block';
+        popupEl.style.display = 'block';
+        const r = anchorEl.getBoundingClientRect();
+        popupEl.style.position = 'fixed';
+        popupEl.style.top = (r.bottom + 6) + 'px';
+        const popW = popupEl.offsetWidth || 260;
+        let left = r.right - popW;
+        if (left < 8) left = 8;
+        popupEl.style.left = left + 'px';
+        popupEl.style.right = 'auto';
+    }
+
+    function closePopup() {
+        if (activePopup) { activePopup.style.display = 'none'; activePopup = null; }
+        document.getElementById('popupBackdrop').style.display = 'none';
+    }
+
+    document.getElementById('popupBackdrop').addEventListener('click', closePopup);
+
+    document.getElementById('btnFilter').addEventListener('click', function (e) {
+        e.stopPropagation();
+        openPopup(document.getElementById('filterPopup'), this);
+    });
+
+    document.getElementById('filterClose').addEventListener('click', closePopup);
+
+    document.getElementById('filterApply').addEventListener('click', function () {
+        document.getElementById('hName').value   = document.getElementById('fName').value;
+        document.getElementById('hLeader').value = document.getElementById('fLeader').value;
+        document.getElementById('hStart').value  = document.getElementById('fStart').value;
+        document.getElementById('hEnd').value    = document.getElementById('fEnd').value;
+        document.getElementById('searchForm').submit();
+    });
+
+    document.getElementById('filterClear').addEventListener('click', function () {
+        window.location.href = '?status_tab={{ status_tab }}';
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closePopup();
+            closeProjectModal();
+        }
+    });
+});
+</script>
+{% endblock %}

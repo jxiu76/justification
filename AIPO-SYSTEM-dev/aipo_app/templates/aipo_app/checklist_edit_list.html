@@ -1,0 +1,80 @@
+{% extends 'aipo_app/base.html' %}
+
+{% block title %}Checklist Extractor{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+
+    <div class="page-header-row">
+        <div>
+            <h1 class="page-title">{{ checklist.file_name }}</h1>
+            <p class="page-subtitle">
+                Review the extracted checklist before saving.
+            </p>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <div class="extract-layout">
+
+        <!-- LEFT -->
+        <section class="card extract-guide">
+
+            <h2 class="card-title">
+                Required Format
+            </h2>
+
+            <p class="page-subtitle">
+                The extracted text should follow this structure exactly.
+                Expense names should not begin with numbers and duplicate
+                requirements should be removed.
+            </p>
+
+            <div class="format-guide">
+<pre>!START!
+Salary Expense
+1 Disbursement Voucher
+2 Approved Contract
+3 Daily Time Record
+4 Proof of Payment
+Travel Expense
+1 Travel Order
+2 Boarding Pass
+3 Hotel Receipt
+!END!</pre>
+            </div>
+
+        </section>
+        <section class="card extract-editor">
+            <form method="POST">
+                {% csrf_token %}
+                <h2 class="card-title">
+                    Extracted Data
+                </h2>
+                <textarea
+                    id="sheet-data"
+                    name="sheet-data"
+                    class="extract-textarea"
+                    readonly>{{ data }}</textarea>
+                <div class="actions">
+                    <button type="button" class="btn btn-secondary" onclick="allowEdit()">Edit</button>
+                    <button type="submit" name="form_type" value="extracted_list" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function allowEdit() {
+    const textarea = document.getElementById("sheet-data");
+    textarea.readOnly = false;
+    textarea.focus();
+}
+</script>
+{% endblock %}

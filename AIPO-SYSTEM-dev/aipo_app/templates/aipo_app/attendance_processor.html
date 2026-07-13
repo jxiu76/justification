@@ -1,0 +1,114 @@
+{% extends 'aipo_app/base.html' %}
+{% block title %}Attendance Processor{% endblock %}
+
+{% block content %}
+<style>
+    /* Layout only — .help-toggle and .drive-link are already styled
+       site-wide in the shared stylesheet, so no overrides here. */
+    .alert-success {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+    }
+    .alert-actions {
+        display: flex;
+        gap: 10px;
+        margin-left: auto;
+        flex-wrap: wrap;
+    }
+    /* Secondary variant of .drive-link, built from the same tokens as
+       .btn-secondary elsewhere on the site. */
+    .drive-link.drive-link-secondary {
+        background: #edf3fb;
+        color: #58708f;
+    }
+    .drive-link.drive-link-secondary:hover {
+        background: #e4edf8;
+    }
+</style>
+<main class="page-wrap">
+
+    <div class="page-header-flex">
+        <h1 class="page-title" style="margin:0;">Attendance Processor</h1>
+        <button class="help-toggle" onclick="toggleHelp()" title="How to use" aria-label="How to use" type="button">?</button>
+    </div>
+
+    <div class="how-to-box" id="howToBox">
+        <div class="how-to-title">📋 How to use</div>
+        <p class="how-to-text">
+            Upload one or more attendance files for one attendance period.
+            Set the date range to match the period covered by your files.
+        </p>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    {% if sheet_url %}
+        <div class="alert alert-success">
+            <span>Attendance Sheet generated successfully!</span>
+            <div class="alert-actions">
+                <a href="{{ sheet_url }}" target="_blank" class="drive-link">📄 Open File</a>
+                {% if folder_url %}
+                    <a href="{{ folder_url }}" target="_blank" class="drive-link drive-link-secondary">📁 Open Drive Folder</a>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+
+    <section class="card">
+        <h2 class="card-title">Attendance Processing</h2>
+        <form method="POST" action="{% url 'upload_gemini' %}" enctype="multipart/form-data" onsubmit="return preventDoubleSubmit(this)">
+            {% csrf_token %}
+            <div class="form-grid">
+                <div class="form-field">
+                    <label class="form-label">Start Date</label>
+                    <input class="form-input" type="date" name="date_start" required>
+                </div>
+                <div class="form-field">
+                    <label class="form-label">End Date</label>
+                    <input class="form-input" type="date" name="date_end" required>
+                </div>
+                <div class="form-field" style="grid-column:1/-1;">
+                    <label class="form-label">Attendance Files</label>
+                    <input class="form-input" type="file" name="images" accept="image/*,application/pdf" multiple required>
+                </div>
+                <div class="form-field" style="grid-column:1/-1;">
+                    <label class="form-label">Google Drive Folder</label>
+                    <input class="form-input" type="text" name="drive_folder_link" id="folder-input" placeholder="Paste the Google Drive folder link here" required>
+                    <div class="folder-warning-box">
+                        <span class="folder-warning-icon">!</span>
+                        <span>
+                            Before generating, share this folder with
+                            <strong>cbig.aipo@ateneo.edu</strong>
+                            (Editor access) — otherwise the sheet upload will fail with a permissions error.
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="actions">
+                <button type="reset" class="btn btn-secondary">Clear</button>
+                <button type="submit" class="btn btn-primary">Generate Attendance Sheet</button>
+            </div>
+        </form>
+    </section>
+
+</main>
+
+<script>
+function toggleHelp() {
+    const box = document.getElementById('howToBox');
+    box.classList.toggle('active');
+}
+
+function preventDoubleSubmit(form) {
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn.disabled) return false;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Generating...';
+    return true;
+}
+</script>
+{% endblock %}

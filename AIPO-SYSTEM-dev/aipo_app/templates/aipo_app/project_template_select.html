@@ -1,0 +1,44 @@
+{% extends 'aipo_app/base.html' %}
+
+{% block title %}Select Template for {{ project.name }}{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <div class="page-header-row">
+        <div>
+            <a href="{% url 'project_page' project.id %}" class="btn btn-secondary" style="margin-bottom:10px;">← Back to Project</a>
+            <h1 class="page-title">Generate Document from Template</h1>
+            <p style="color:#6e7d96; margin-top:5px;">Select a template to fill up and generate a new document in the project's folder.</p>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert {% if message.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">
+            {{ message }}
+        </div>
+        {% endfor %}
+    {% endif %}
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px;">
+        {% for template in templates %}
+        <div class="card" style="display: flex; flex-direction: column;">
+            <h2 class="card-title" style="margin-top:0;">{{ template.name }}</h2>
+            <div style="margin-bottom: 15px;">
+                <span class="status-badge" style="background:#e0e7ff; color:#3730a3;">{{ template.get_template_type_display }}</span>
+                <span class="status-badge" style="background:#dcfce7; color:#166534;">{{ template.get_file_format_display }}</span>
+            </div>
+            <div style="margin-top: auto; padding-top: 15px; border-top: 1px solid #e5e7eb;">
+                <a href="{% url 'project_template_fill' project.id template.id %}" class="btn btn-primary" style="width: 100%; text-align: center; display: block;">Select Template</a>
+            </div>
+        </div>
+        {% empty %}
+        <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 40px;">
+            <p style="color:#6e7d96; margin-bottom: 20px;">No active templates available for this project.</p>
+            <a href="{% url 'template_mapping:mapping_list' project.id %}" class="btn btn-primary">Manage Templates</a>
+        </div>
+        {% endfor %}
+    </div>
+
+</main>
+{% endblock %}

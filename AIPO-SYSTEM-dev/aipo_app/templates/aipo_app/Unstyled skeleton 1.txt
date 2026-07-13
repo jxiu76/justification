@@ -1,0 +1,137 @@
+{% extends 'aipo_app/base.html' %}
+
+{% block title %}{{ project.name }} - {{p_expense}}{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <div>
+        {% if messages %}
+            {% for m in messages %}
+                {{ m }}
+            {% endfor %}
+        {% endif %}
+    </div>
+    <div>
+        <h2>{{p_expense}}</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>In Drive?</th>
+                    <th>Requirement Type</th>
+                    <th>File Name</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for pef in p_expense_files %}
+                <tr>
+                    <td>
+                    {% if pef.is_fulfilled %}
+                        Present
+                    {% else %}
+                        Absent
+                    {% endif %}
+                    </td>
+                    <td>{{pef.expense_requirement}}</td>
+                    <td>
+                    {% if pef.file_name %}
+                        <p id="file_name-{{pef.expense_requirement}}">{{pef.file_name}}</p>
+                    {% else %}
+                        File Unavailable
+                    {% endif %}
+                    </td>
+                    <td>
+                        {% if pef.expense_requirement.template_mappings.all.0 %}
+                            {% if pef.file_name %}
+                                <a href="to-wherever-not-done-yet"><button id="regenerate-{{pef.expense_requirement}}" class="regenerate">REGENERATE</button></a>
+                            {% else %}
+                                <a href="to-wherever-not-done-yet"><button id="generate-{{pef.expense_requirement}}" class="generate">GENERATE</button></a>
+                            {% endif %}
+                        {% else %}
+                            {% if pef.file_name %}
+                                <button id="reupload-{{pef.expense_requirement}}" class="reupload">REPLACE</button>
+                            {% else %}
+                                <button id="upload-{{pef.expense_requirement}}" class="upload">UPLOAD</button>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="overlay" id="uploadFileOverlay" onclick="closeUploadModal()"></div>
+    <div class="modal" id="uploadFileModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span id="upload-title" class="modal-title">Uploading File</span>
+                <button class="sidebar-close" onclick="closeUploadModal()" >✕</button>
+            </div>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <h5 id="fileRequirementType"></h5>
+                <input id="fileupload" type="hidden" name="file_to_be_uploaded" value="WAIT">
+                <input type="file" name="file">
+                <div class="modal-body">
+                <p id="file-notice"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeUploadModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary"  name="form_type" value="uploadfile">Upload</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div>
+        <a href="{% url 'project_view' project.pk %}">Back to {{project}}</a>
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const uploadbuttons = document.querySelectorAll(".upload");
+const reuploadbuttons = document.querySelectorAll(".reupload");
+const editUModalTitle = document.getElementById("upload-title");
+const editUploadInput = document.getElementById("fileupload");
+const editTitleUploadInput = document.getElementById("fileRequirementType");
+const noticeFilePresent = document.getElementById("file-notice");
+
+function linkUpload(e) {
+    const clickedbutton = e.currentTarget;
+    editUploadInput.setAttribute('value',clickedbutton.id.replace('upload-',''));
+    editTitleUploadInput.innerText = "For " + clickedbutton.id.replace('upload-','');
+    editUModalTitle.innerText = "Uploading File";
+    noticeFilePresent.innerText = "";
+    openUploadModal();
+}
+
+function linkReupload(e) {
+    const clickedbutton = e.currentTarget;
+    editUploadInput.setAttribute('value',clickedbutton.id.replace('reupload-',''));
+    editTitleUploadInput.innerText = "For " + clickedbutton.id.replace('reupload-','');
+    editUModalTitle.innerText = "Reuploading File";
+    const PFfileName = document.getElementById("file_name-" + clickedbutton.id.replace('reupload-',''));
+    noticeFilePresent.innerText = "NOTICE: If uploaded, this will replace already existing file ("+PFfileName.innerText+") that fulfills the requirement";
+    openUploadModal();
+}
+
+uploadbuttons.forEach(uploadbutton => {
+    uploadbutton.addEventListener('click', linkUpload);
+});
+
+reuploadbuttons.forEach(reuploadbutton => {
+    reuploadbutton.addEventListener('click', linkReupload);
+});
+
+function openUploadModal() {
+    document.getElementById("uploadFileModal").classList.add("active");
+    document.getElementById("uploadFileOverlay").classList.add("active");
+}
+
+function closeUploadModal() {
+    document.getElementById("uploadFileModal").classList.remove("active");
+    document.getElementById("uploadFileOverlay").classList.remove("active");
+}
+</script>
+{% endblock %}

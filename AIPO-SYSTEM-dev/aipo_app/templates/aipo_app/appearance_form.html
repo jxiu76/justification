@@ -1,0 +1,124 @@
+{% extends 'aipo_app/base.html' %}
+{% block title %}Certificate of Appearance Generator{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <h1 class="page-title">Certificate of Appearance</h1>
+    <p class="page-subtitle">Manually fill in the details to generate a certificate.</p>
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    {% if doc_url %}
+        <div class="alert alert-success">
+            Certificate generated successfully! 
+            <a href="{{ doc_url }}" target="_blank" class="drive-link">📄 Open Document</a>
+        </div>
+    {% endif %}
+
+    <section class="card">
+        <h2 class="card-title">Event & Attendee Details</h2>
+
+        <form method="POST" action="{% url 'appearance_submit' %}">
+            {% csrf_token %}
+            <div class="form-grid">
+                <div class="form-field" style="grid-column: span 2;">
+                    <label class="form-label">Select Template</label>
+                    {% if templates %}
+                        <select class="form-input" name="template_id" required>
+                            <option value="">-- Choose a Google Doc Template --</option>
+                            {% for t in templates %}
+                                <option value="{{ t.id }}">{{ t.name }} — {{ t.project.name }}</option>
+                            {% endfor %}
+                        </select>
+                    {% else %}
+                        <p style="font-size: 0.875rem; color: #9ca3af; margin: 0;">
+                            No "Certificate of Appearance" templates configured. Please add a Document template in your project first.
+                        </p>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label class="form-label">Venue</label>
+                    <input class="form-input" type="text" name="venue" placeholder="e.g. Rizal Library" required>
+                </div>
+                
+                <div class="form-field">
+                    <label class="form-label">Event Duration</label>
+                    <input class="form-input" type="text" name="event_duration" placeholder="e.g. 9:00 AM - 5:00 PM" required>
+                </div>
+
+                <div class="form-field">
+                    <label class="form-label">Event Title</label>
+                    <input class="form-input" type="text" name="event_title" placeholder="e.g. Annual Workshop" required>
+                </div>
+
+                <div class="form-field">
+                    <label class="form-label">Even Titles (if many)</label>
+                    <input class="form-input" type="text" name="even_titles" placeholder="(Optional) Additional event titles">
+                </div>
+            </div>
+
+            <div style="margin-top: 1.5rem;">
+                <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem; font-weight: 500;">Attendees</h3>
+                <p style="font-size: 0.875rem; color: #6b7280; margin-bottom: 1rem;">Add the full names of the personnel who appeared.</p>
+                
+                <div id="attendees-container" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div class="attendee-row" style="display: flex; gap: 0.5rem; align-items: center;">
+                        <span style="font-weight: 600; color: #374151; width: 20px;">1.</span>
+                        <input class="form-input" type="text" name="attendees[]" placeholder="Full Name" required style="flex: 1;">
+                        <button type="button" class="btn btn-remove" onclick="removeAttendeeRow(this)" style="padding: 0.4rem 0.6rem; background: #fee2e2; color: #ef4444; border: 1px solid #fca5a5; border-radius: 4px; cursor: pointer; visibility: hidden;">&times;</button>
+                    </div>
+                </div>
+                
+                <button type="button" class="btn btn-secondary" onclick="addAttendeeRow()" style="margin-top: 1rem; background: #f3f4f6; color: #374151; border: 1px solid #d1d5db;">
+                    + Add Another Name
+                </button>
+            </div>
+
+            <div class="actions" style="margin-top: 2rem;">
+                <button type="submit" class="btn btn-primary" {% if not templates %}disabled{% endif %}>Generate Certificate</button>
+            </div>
+        </form>
+    </section>
+</main>
+
+<script>
+    function updateRowNumbers() {
+        const rows = document.querySelectorAll('.attendee-row');
+        rows.forEach((row, index) => {
+            row.querySelector('span').textContent = (index + 1) + '.';
+            const removeBtn = row.querySelector('.btn-remove');
+            // Hide remove button if there's only 1 row
+            if (rows.length === 1) {
+                removeBtn.style.visibility = 'hidden';
+            } else {
+                removeBtn.style.visibility = 'visible';
+            }
+        });
+    }
+
+    function addAttendeeRow() {
+        const container = document.getElementById('attendees-container');
+        
+        const row = document.createElement('div');
+        row.className = 'attendee-row';
+        row.style.cssText = 'display: flex; gap: 0.5rem; align-items: center;';
+        
+        row.innerHTML = `
+            <span style="font-weight: 600; color: #374151; width: 20px;"></span>
+            <input class="form-input" type="text" name="attendees[]" placeholder="Full Name" required style="flex: 1;">
+            <button type="button" class="btn btn-remove" onclick="removeAttendeeRow(this)" style="padding: 0.4rem 0.6rem; background: #fee2e2; color: #ef4444; border: 1px solid #fca5a5; border-radius: 4px; cursor: pointer;">&times;</button>
+        `;
+        
+        container.appendChild(row);
+        updateRowNumbers();
+    }
+
+    function removeAttendeeRow(button) {
+        const row = button.closest('.attendee-row');
+        row.remove();
+        updateRowNumbers();
+    }
+</script>
+{% endblock %}

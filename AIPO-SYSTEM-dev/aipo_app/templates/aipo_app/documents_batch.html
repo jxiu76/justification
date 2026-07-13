@@ -1,0 +1,76 @@
+{% extends 'aipo_app/base.html' %}
+{% comment %}
+Scaffolding for batch document upload — frontend team will add styling.
+Accepts multiple PDFs, lets user pick a template, and
+POSTs to documents_batch_process for extraction + sheet generation.
+{% endcomment %}
+{% block title %}Batch Receipt Upload{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <h1 class="page-title">Batch Receipt Upload</h1>
+    <p class="page-subtitle">Upload PDFs to extract data and populate any template type.</p>
+
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    {% if sheet_url %}
+        <div class="alert alert-success">
+            Receipts processed successfully!
+            <a href="{{ sheet_url }}" target="_blank" class="drive-link">Open Sheet</a>
+        </div>
+    {% endif %}
+
+    <section class="card">
+        <h2 class="card-title">Upload PDFs</h2>
+
+        <form method="POST" action="{% url 'documents_batch_preview' project_id p_expense_id pef_id %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-grid">
+
+                <div class="form-field">
+                    <label class="form-label">Template</label>
+                    {% if template %}
+                        <p style="font-size: 1rem; font-weight: bold; margin: 0.5rem 0;">{{ pef }}</p>
+                    {% else %}
+                        <p style="font-size: 0.875rem; color: #ef4444; margin: 0;">
+                            No template configured for this requirement.
+                        </p>
+                    {% endif %}
+                </div>
+
+                <div class="form-field">
+                    <label class="form-label" for="receipt_pdfs">PDF Receipts</label>
+                    <input
+                        class="form-input"
+                        type="file"
+                        id="receipt_pdfs"
+                        name="receipt_pdfs"
+                        accept=".pdf"
+                        multiple
+                        required
+                    >
+                    <small style="color: #6b7280; white-space: nowrap; margin-left: 150px">PDF only. Each file may contain one or more receipts or documents.</small>
+                </div>
+
+            </div>
+
+            <div class="actions">
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                    id="extract_btn"
+                    {% if not template %}disabled{% endif %}
+                >
+                    Preview Extracted Data
+                </button>
+            </div>
+        </form>
+    </section>
+</main>
+{% endblock %}

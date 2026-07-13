@@ -1,0 +1,59 @@
+{% extends 'aipo_app/base.html' %}
+{% block title %}Processing Checklist{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <h1 class="page-title">Processing Checklist</h1>
+    <p class="page-subtitle">{{ file_name }}</p>
+
+    <section class="card">
+        <div style="display:flex;flex-direction:column;gap:1.5rem;">
+
+            <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem;">
+                    <span>Progress</span>
+                    <span id="progress-pct" style="font-weight:600;">0%</span>
+                </div>
+                <div style="width:100%;height:20px;background:#e5e7eb;border-radius:9999px;overflow:hidden;">
+                    <div id="progress-bar" style="height:100%;width:0%;background:#3b82f6;transition:width 0.4s ease;border-radius:9999px;"></div>
+                </div>
+            </div>
+
+            <p id="status-msg" style="margin:0;color:#6b7280;">Starting...</p>
+
+        </div>
+    </section>
+
+    <p style="text-align:center;color:#9ca3af;font-size:0.85em;margin-top:1.5rem;">Do not close this page.</p>
+</main>
+
+<script>
+const DONE_URL = "{% url 'checklist_edit_list' checklist_id=checklist_id %}";
+const PROGRESS_URL = "{% url 'checklist_progress_api' checklist_id=checklist_id %}";
+
+function poll() {
+    fetch(PROGRESS_URL)
+        .then(r => r.json())
+        .then(data => {
+            const pct = data.progress || 0;
+            document.getElementById('progress-bar').style.width = pct + '%';
+            document.getElementById('progress-pct').textContent = pct + '%';
+            document.getElementById('status-msg').textContent = data.message || '';
+
+            if (data.status === 'done') {
+                window.location.href = DONE_URL;
+                return;
+            }
+            if (data.status === 'failed') {
+                document.getElementById('status-msg').textContent = 'Error: ' + (data.message || 'Unknown error. Check terminal.');
+                document.getElementById('progress-bar').style.background = '#ef4444';
+                return;
+            }
+            setTimeout(poll, 1000);
+        })
+        .catch(() => setTimeout(poll, 2000));
+}
+
+poll();
+</script>
+{% endblock %}

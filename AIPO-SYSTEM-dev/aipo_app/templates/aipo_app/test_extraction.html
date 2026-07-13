@@ -1,0 +1,155 @@
+{% extends 'aipo_app/base.html' %}
+{% block title %}[TEST] Extraction Sandbox{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <div style="background: #fef3c7; border: 1px solid #f59e0b; border-radius: 6px; padding: 10px 16px; margin-bottom: 20px; font-size: 0.8rem; color: #92400e;">
+        ⚠️ <strong>TEMPORARY SANDBOX</strong> — for extraction validation only. Not wired into any form generator. Remove before production.
+    </div>
+
+    <h1 class="page-title">[TEST] Extraction Sandbox</h1>
+    <p class="page-subtitle">Upload a receipt/document image, select any template mapping, and inspect Gemini's raw output vs. the mapped field destinations.</p>
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <section class="card">
+        <h2 class="card-title">Upload & Template</h2>
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-grid">
+                <div class="form-field">
+                    <label class="form-label">Receipt / Document Image</label>
+                    <input class="form-input" type="file" name="receipt_image" accept="image/*,application/pdf" required>
+                </div>
+                <div class="form-field">
+                    <label class="form-label">Template Mapping <span style="color: #9ca3af;">(optional — all types shown)</span></label>
+                    <select class="form-input" name="template_id">
+                        <option value="">-- No Template (raw Gemini output only) --</option>
+                        {% for t in all_templates %}
+                            <option value="{{ t.id }}" {% if selected_template_id == t.id|stringformat:"s" %}selected{% endif %}>
+                                {{ t.name }} — {{ t.project.name }} [{{ t.file_format|upper }}]
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn btn-primary">Run Extraction</button>
+            </div>
+        </form>
+    </section>
+
+    {% if mapping %}
+        <div class="alert alert-success">
+            Template loaded successfully!
+            <a href="{{ mapping.sheet_url }}" target="_blank" class="drive-link">📄 Open Template</a>
+        </div>
+    {% endif %}
+
+    {% if rows is not None %}
+    <section class="card" style="margin-top: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px;">
+            <h2 class="card-title" style="margin: 0;">Results</h2>
+            <span style="font-size: 0.8rem; color: #6b7280;">
+                Extractor: <strong>{{ extractor_used }}</strong>
+                {% if mapping %}· Template: <strong>{{ mapping.name }}</strong> ({{ mapping.get_file_format_display }}){% endif %}
+            </span>
+        </div>
+
+        {% if mapping %}
+        {# ── Mapped fields table ───────────────────────────── #}
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem;">
+            <thead>
+                <tr style="background: #f3f4f6; text-align: left;">
+                    <th style="padding: 8px 12px; border-bottom: 2px solid #e5e7eb;">Template Field</th>
+                    <th style="padding: 8px 12px; border-bottom: 2px solid #e5e7eb;">Destination (cell / tag)</th>
+                    <th style="padding: 8px 12px; border-bottom: 2px solid #e5e7eb;">Raw Gemini Value</th>
+                    <th style="padding: 8px 12px; border-bottom: 2px solid #e5e7eb; width: 80px; text-align: center;">Match?</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr style="border-bottom: 1px solid #f3f4f6; {% if not row.matched %}background: #fff7ed;{% endif %}">
+                    <td style="padding: 8px 12px; font-family: monospace; font-size: 0.8rem;">
+                        {{ row.field_name }}
+                        {% if row.field_type %}<span style="color: #9ca3af; font-size: 0.75rem;"> ({{ row.field_type }})</span>{% endif %}
+                    </td>
+                    <td style="padding: 8px 12px; font-family: monospace; font-size: 0.8rem; color: #6366f1;">{{ row.destination }}</td>
+                    <td style="padding: 8px 12px;">
+                        {% if row.raw_value is not None %}
+                            {{ row.raw_value }}
+                        {% else %}
+                            <span style="color: #d1d5db;">—</span>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 8px 12px; text-align: center;">
+                        {% if row.matched %}
+                            <span style="color: #16a34a; font-weight: 600;">✓</span>
+                        {% else %}
+                            <span style="color: #dc2626; font-weight: 600;">✗</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="padding: 16px; color: #9ca3af; text-align: center;">No field mappings defined on this template.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {# ── Unmapped Gemini keys ─────────────────────────── #}
+        {% if unmapped_gemini_keys %}
+        <div style="margin-top: 20px;">
+            <h3 style="font-size: 0.875rem; font-weight: 600; color: #92400e; margin-bottom: 8px;">
+                Gemini returned {{ unmapped_gemini_keys|length }} key(s) not in the mapping:
+            </h3>
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem;">
+                <thead>
+                    <tr style="background: #fef3c7; text-align: left;">
+                        <th style="padding: 8px 12px; border-bottom: 1px solid #f59e0b;">Gemini Key</th>
+                        <th style="padding: 8px 12px; border-bottom: 1px solid #f59e0b;">Value</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in unmapped_gemini_keys %}
+                    <tr style="border-bottom: 1px solid #fef3c7;">
+                        <td style="padding: 8px 12px; font-family: monospace; font-size: 0.8rem;">{{ item.key }}</td>
+                        <td style="padding: 8px 12px;">{{ item.value }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% else %}
+        {# ── No template: raw output table ────────────────── #}
+        <p style="font-size: 0.875rem; color: #6b7280; margin-bottom: 12px;">No template selected — showing raw Gemini output only.</p>
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem;">
+            <thead>
+                <tr style="background: #f3f4f6; text-align: left;">
+                    <th style="padding: 8px 12px; border-bottom: 2px solid #e5e7eb;">Key</th>
+                    <th style="padding: 8px 12px; border-bottom: 2px solid #e5e7eb;">Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr style="border-bottom: 1px solid #f3f4f6;">
+                    <td style="padding: 8px 12px; font-family: monospace; font-size: 0.8rem;">{{ row.field_name }}</td>
+                    <td style="padding: 8px 12px;">{{ row.raw_value }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        {# ── Raw JSON block ───────────────────────────────── #}
+        <details style="margin-top: 20px;">
+            <summary style="cursor: pointer; font-size: 0.8rem; color: #6b7280;">Show raw Gemini JSON</summary>
+            <pre style="background: #1e1e1e; color: #d4d4d4; padding: 14px; border-radius: 6px; font-size: 0.78rem; overflow-x: auto; margin-top: 8px;">{{ raw_data }}</pre>
+        </details>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

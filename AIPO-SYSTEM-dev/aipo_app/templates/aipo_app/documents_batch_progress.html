@@ -1,0 +1,145 @@
+{% extends 'aipo_app/base.html' %}
+{% block title %}Extracting Documents{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <h1 class="page-title">Extracting Documents</h1>
+    <p class="page-subtitle">Processing your PDF files. This may take a moment...</p>
+
+    <section class="card">
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <!-- Progress Bar -->
+            <div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span style="font-size: 0.875rem; color: #6b7280;">Progress</span>
+                    <span style="font-size: 0.875rem; font-weight: 600;" id="progress-text">0 / {{ total_files }} files</span>
+                </div>
+                <div style="width: 100%; height: 8px; background: #e5e7eb; border-radius: 9999px; overflow: hidden;">
+                    <div
+                        id="progress-bar"
+                        style="height: 100%; background: #8faee0; width: 0%; transition: width 0.3s ease; border-radius: 9999px;"
+                    ></div>
+                </div>
+            </div>
+
+            <!-- Current File -->
+            <div>
+                <div style="font-size: 0.875rem; color: #6b7280; margin-bottom: 0.5rem;">Current File</div>
+                <div style="padding: 1rem; background: #f3f4f6; border-radius: 0.5rem; border-left: 4px solid #8faee0;">
+                    <div id="current-file" style="font-weight: 500; word-break: break-all;">Initializing...</div>
+                    <div id="current-status" style="font-size: 0.875rem; color: #6b7280; margin-top: 0.25rem;">Starting extraction...</div>
+                </div>
+            </div>
+
+            <!-- Processing Stats -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem;">
+                <div style="padding: 1rem; background: #f3f4f6; border-radius: 0.5rem; text-align: center;">
+                    <div style="font-size: 0.875rem; color: #6b7280;">Elapsed Time</div>
+                    <div id="elapsed-time" style="font-size: 1.25rem; font-weight: bold; margin-top: 0.5rem;">0s</div>
+                </div>
+                <div style="padding: 1rem; background: #f3f4f6; border-radius: 0.5rem; text-align: center;">
+                    <div style="font-size: 0.875rem; color: #6b7280;">Files Completed</div>
+                    <div id="completed-count" style="font-size: 1.25rem; font-weight: bold; margin-top: 0.5rem;">0 / {{ total_files }}</div>
+                </div>
+            </div>
+
+            <!-- Status Messages -->
+            <div id="status-messages" style="max-height: 200px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 0.5rem; padding: 1rem; background: #fafafa; font-size: 0.8rem; font-family: monospace; color: #6b7280;">
+                <div style="color: #059669;">⏳ Starting batch extraction...</div>
+            </div>
+        </div>
+    </section>
+
+    <div style="text-align: center; color: #6b7280; font-size: 0.875rem; margin-top: 2rem;">
+        <div style="margin-bottom: 0.5rem;">Do not close this page or navigate away.</div>
+    </div>
+</main>
+
+<script>
+const totalFiles = {{ total_files }};
+let startTime = Date.now();
+let lastMessageCount = 0;
+
+function formatTime(milliseconds) {
+    const seconds = Math.floor(milliseconds / 1000);
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${minutes}m ${secs}s`;
+}
+
+function updateProgress() {
+    fetch("{% url 'extraction_progress_api' %}")
+        .then(resp => resp.json())
+        .then(data => {
+            const completed = data.completed_files || 0;
+            const total = data.total_files || totalFiles;
+            const currentFile = data.current_file || '';
+            const currentStatus = data.current_status || '';
+            const currentFileNum = data.current_file_number || completed + 1;
+
+            // Update progress bar
+            const percentage = Math.round((completed / total) * 100);
+            document.getElementById('progress-bar').style.width = percentage + '%';
+            document.getElementById('progress-text').textContent = `${completed} / ${total} files`;
+            document.getElementById('completed-count').textContent = `${completed} / ${total}`;
+
+            // Update current file
+            if (currentFile) {
+                document.getElementById('current-file').textContent = `${currentFileNum} / ${total} — ${currentFile}`;
+
+                let statusText = '';
+                if (currentStatus === 'extracting_gemini') {
+                    statusText = '⏳ Extracting with Gemini...';
+                } else if (currentStatus === 'extracting_ollama') {
+                    statusText = '⏳ Gemini failed, retrying with Ollama...';
+                } else if (currentStatus.startsWith('extracted_')) {
+                    const model = currentStatus.split('_')[1];
+                    statusText = `✓ Extracted with ${model}`;
+                } else {
+                    statusText = 'Processing...';
+                }
+                document.getElementById('current-status').textContent = statusText;
+            }
+
+            // Update elapsed time
+            const elapsed = Date.now() - startTime;
+            document.getElementById('elapsed-time').textContent = formatTime(elapsed);
+
+            // Add status messages from file_results
+            const fileResults = data.file_results || [];
+            if (fileResults.length > lastMessageCount) {
+                const messagesDiv = document.getElementById('status-messages');
+                for (let i = lastMessageCount; i < fileResults.length; i++) {
+                    const result = fileResults[i];
+                    const msg = document.createElement('div');
+                    if (result.status === 'success') {
+                        msg.textContent = `✓ ${result.file_number}/${total} ${result.filename} — Extracted with ${result.model_used}`;
+                        msg.style.color = '#059669';
+                    } else {
+                        msg.textContent = `✗ ${result.file_number}/${total} ${result.filename} — ${result.attempted_model} failed`;
+                        msg.style.color = '#dc2626';
+                    }
+                    messagesDiv.appendChild(msg);
+                }
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                lastMessageCount = fileResults.length;
+            }
+
+            // Check if extraction is complete
+            if (completed === total && total > 0) {
+                setTimeout(() => {
+                    window.location.href = "{% url 'documents_batch_preview' project_id p_expense_id pef_id %}";
+                }, 500);
+            }
+        })
+        .catch(err => {
+            console.error('Progress update failed:', err);
+        });
+}
+
+// Start polling
+setInterval(updateProgress, 500);
+updateProgress(); // Initial update
+</script>
+{% endblock %}

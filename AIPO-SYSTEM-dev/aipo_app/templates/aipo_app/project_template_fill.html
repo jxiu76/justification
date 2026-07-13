@@ -1,0 +1,85 @@
+{% extends 'aipo_app/base.html' %}
+
+{% block title %}Fill Template: {{ mapping.name }}{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+    <div class="page-header-row">
+        <div>
+            <a href="{% url 'project_template_select' project.id %}" class="btn btn-secondary" style="margin-bottom:10px;">← Back to Templates</a>
+            <h1 class="page-title">Fill Template: {{ mapping.name }}</h1>
+            <p style="color:#6e7d96; margin-top:5px;">Please fill out the fields below. A new document will be generated.</p>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-error">
+            {{ error }}
+        </div>
+    {% endif %}
+
+    <div class="card" style="max-width: 600px; margin-top: 20px;">
+        <form method="POST">
+            {% csrf_token %}
+            
+            {% for field in mapping.fields_schema %}
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label for="{{ field.key }}" style="display:block; font-weight:600; margin-bottom:5px;">
+                    {{ field.name }}
+                </label>
+                
+                {% if field.type == 'date' %}
+                    <input type="date" name="{{ field.key }}" id="{{ field.key }}" class="form-input" required>
+                {% elif field.type == 'number' %}
+                    <input type="number" name="{{ field.key }}" id="{{ field.key }}" class="form-input" required step="any">
+                {% elif field.type == 'list' %}
+                    <div id="list-container-{{ field.key }}">
+                        <div style="display:flex; gap:10px; margin-bottom:10px;">
+                            <input type="text" name="{{ field.key }}" class="form-input" required placeholder="Item 1">
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="addListItem('{{ field.key }}')" style="font-size:13px; padding:4px 8px;">+ Add another</button>
+                {% else %}
+                    <input type="text" name="{{ field.key }}" id="{{ field.key }}" class="form-input" required>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p style="color:#6e7d96; margin-bottom: 20px;">This template has no fields mapped. Click generate to create it.</p>
+            {% endfor %}
+
+            <div style="margin-top: 25px;">
+                <button type="submit" class="btn btn-primary" style="width: 100%; font-size: 16px; padding: 12px;">Generate Document</button>
+            </div>
+        </form>
+    </div>
+
+</main>
+<script>
+function addListItem(fieldKey) {
+    const container = document.getElementById(`list-container-${fieldKey}`);
+    const itemCount = container.children.length + 1;
+    
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'flex';
+    wrapper.style.gap = '10px';
+    wrapper.style.marginBottom = '10px';
+    
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.name = fieldKey;
+    input.className = 'form-input';
+    input.placeholder = `Item ${itemCount}`;
+    input.required = true;
+    
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'btn btn-secondary';
+    removeBtn.textContent = 'x';
+    removeBtn.onclick = function() { wrapper.remove(); };
+    
+    wrapper.appendChild(input);
+    wrapper.appendChild(removeBtn);
+    container.appendChild(wrapper);
+}
+</script>
+{% endblock %}

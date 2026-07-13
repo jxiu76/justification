@@ -1,0 +1,157 @@
+{% extends "aipo_app/base.html" %}
+
+{% block title %}Map Fields — {{ mapping.name }}{% endblock %}
+
+{% block content %}
+<div style="padding: 2rem; max-width: 750px; margin: 0 auto;">
+    <h1 style="margin: 0.5rem 0 0.25rem;">Map Fields: {{ mapping.name }}</h1>
+    <p style="color:#5f6368; margin-bottom:1.5rem;">
+        Format: <strong>{{ mapping.get_file_format_display }}</strong> &nbsp;|&nbsp;
+        {% if mapping.file_format == 'sheet' %}Tab: <code>{{ mapping.sheet_tab_name }}</code> &nbsp;|&nbsp;{% endif %}
+        <a href="{{ mapping.sheet_url }}" target="_blank">Open {% if mapping.file_format == 'sheet' %}sheet{% else %}document{% endif %} ↗</a>
+    </p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p style="background:#e6f4ea; padding:0.75rem 1rem; border-radius:4px; margin-bottom:1rem;">
+                {{ message }}
+            </p>
+        {% endfor %}
+    {% endif %}
+
+    {% if mapping.file_format == 'doc' %}
+    <p style="margin-bottom:1rem; font-size:0.875rem; color:#5f6368;">
+        Enter the tag name (e.g. <code>[Full Name]</code> or <code>{{requested_by}}</code>) exactly as it appears in your document for each field.
+        Leave blank to skip a field.
+    </p>
+    {% else %}
+    <p style="margin-bottom:1rem; font-size:0.875rem; color:#5f6368;">
+        Enter the cell reference (e.g. <code>B8</code>) for each field.
+        Leave blank to skip a field.
+        Use the <strong>Verify</strong> button to preview the current value in that cell.
+    </p>
+    {% endif %}
+
+    <form method="post" id="fieldsForm">
+        {% csrf_token %}
+
+        <table style="width:100%; border-collapse:collapse;">
+            <thead>
+                <tr style="border-bottom:2px solid #e0e0e0; text-align:left;">
+                    <th style="padding:0.5rem 0.75rem;">Field</th>
+                    <th style="padding:0.5rem 0.75rem;">{% if mapping.file_format == 'doc' %}Tag in Document{% else %}Cell{% endif %}</th>
+                    <th style="padding:0.5rem 0.75rem;">Type</th>
+                    {% if mapping.file_format == 'sheet' %}<th style="padding:0.5rem 0.75rem;">Verify</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for field_name, label, default_type in fields %}
+                <tr style="border-bottom:1px solid #f0f0f0;" id="row-{{ field_name }}">
+                    <td style="padding:0.5rem 0.75rem; font-weight:600;">{{ label }}</td>
+                    <td style="padding:0.5rem 0.75rem;">
+                        {% if mapping.file_format == 'doc' %}
+                        <input type="text"
+                               name="cell_{{ field_name }}"
+                               id="cell_{{ field_name }}"
+                               value=""
+                               placeholder="e.g. [{{ label }}]"
+                               maxlength="50"
+                               style="width:200px; padding:0.3rem 0.5rem; font-family:monospace;">
+                        {% else %}
+                        <input type="text"
+                               name="cell_{{ field_name }}"
+                               id="cell_{{ field_name }}"
+                               value=""
+                               placeholder="e.g. B8"
+                               maxlength="10"
+                               style="width:80px; padding:0.3rem 0.5rem; font-family:monospace; text-transform:uppercase;">
+                        {% endif %}
+                    </td>
+                    <td style="padding:0.5rem 0.75rem;">
+                        <select name="type_{{ field_name }}" id="type_{{ field_name }}"
+                                style="padding:0.3rem 0.5rem;">
+                            {% for ct in cell_types %}
+                                <option value="{{ ct }}"
+                                    {% if ct == default_type %}selected{% endif %}>
+                                    {{ ct }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    {% if mapping.file_format == 'sheet' %}
+                    <td style="padding:0.5rem 0.75rem;">
+                        <button type="button"
+                                onclick="verifyCell('{{ field_name }}')"
+                                style="padding:0.3rem 0.75rem; cursor:pointer;">
+                            Verify
+                        </button>
+                        <span id="verify_{{ field_name }}" style="font-size:0.8rem; color:#5f6368; margin-left:0.5rem;"></span>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div style="margin-top:1.5rem; display:flex; gap:0.75rem;">
+            <a href="{% url 'template_mapping:mapping_list' mapping.checklist_id mapping.expense_requirement_id %}"
+               style="padding:0.5rem 1rem; border:1px solid #ccc; border-radius:4px; text-decoration:none; color:#333;">
+                Cancel
+            </a>
+            <button type="submit"
+                    style="padding:0.5rem 1.25rem; background:#1a73e8; color:#fff; border:none; border-radius:4px; cursor:pointer;">
+                Save Mappings
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Pre-fill cell inputs and type selects from existing field_mappings
+const existing = {{ existing_json|safe }};
+
+Object.entries(existing).forEach(function([fieldName, config]) {
+    const cellInput = document.getElementById("cell_" + fieldName);
+    const typeSelect = document.getElementById("type_" + fieldName);
+    if (cellInput && config.cell) cellInput.value = config.cell;
+    if (typeSelect && config.type) typeSelect.value = config.type;
+});
+
+// Verify button: fetch current cell value from the sheet
+const SHEET_ID = "{{ mapping.google_sheet_id }}";
+const TAB_NAME = "{{ mapping.sheet_tab_name }}";
+const VERIFY_URL = "{% url 'template_mapping:verify_cell_ajax' %}";
+
+function verifyCell(fieldName) {
+    const cell = document.getElementById("cell_" + fieldName).value.trim().toUpperCase();
+    const span = document.getElementById("verify_" + fieldName);
+    if (!cell) {
+        span.textContent = "Enter a cell first.";
+        return;
+    }
+    span.textContent = "Loading…";
+    const url = VERIFY_URL
+        + "?sheet_id=" + encodeURIComponent(SHEET_ID)
+        + "&tab_name=" + encodeURIComponent(TAB_NAME)
+        + "&cell_ref=" + encodeURIComponent(cell);
+
+    fetch(url)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.error) {
+                span.textContent = "Error: " + data.error;
+                span.style.color = "#d93025";
+            } else {
+                span.textContent = data.value !== "" ? "\"" + data.value + "\"" : "(empty cell)";
+                span.style.color = "#137333";
+            }
+        })
+        .catch(function() {
+            span.textContent = "Request failed.";
+            span.style.color = "#d93025";
+        });
+}
+</script>
+{% endblock %}

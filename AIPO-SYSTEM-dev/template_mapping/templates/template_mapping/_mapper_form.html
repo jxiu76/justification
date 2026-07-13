@@ -1,0 +1,52 @@
+<div class="mapper-form-card">
+  <p style="margin:0 0 4px;font-weight:800;color:#2f4770;font-size:16px;">Connect your file</p>
+  <p class="mapper-form-intro">
+    Paste your Google Sheet or Google Doc URL below. Then click cells or tags to assign each field.
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="step" value="fetch">
+    {% if checklist %}<input type="hidden" name="checklist_id" value="{{ checklist.id }}">{% endif %}
+    {% if expense_requirement %}<input type="hidden" name="expense_requirement_id" value="{{ expense_requirement.id }}">{% endif %}
+
+    {% if not mapping %}
+    <div class="mapper-form-group">
+      <label class="mapper-form-label" for="mappingNameInput">Mapping Name</label>
+      <span class="mapper-form-static-text">{{ form_data.name }}</span>
+    </div>
+    {% endif %}
+
+    <div class="mapper-form-group">
+      <label class="mapper-form-label" for="fileFormatSelect">Document format<span class="req">*</span></label>
+      <select name="file_format" id="fileFormatSelect" class="mapper-form-select" required>
+        <option value="sheet" {% if form_data.file_format == 'sheet' %}selected{% endif %}>Google Sheet</option>
+        <option value="doc" {% if form_data.file_format == 'doc' %}selected{% endif %}>Google Doc</option>
+      </select>
+    </div>
+
+    <div class="mapper-form-group">
+      <label class="mapper-form-label" for="sheetUrlInput">Google Sheet / Doc URL<span class="req">*</span></label>
+      <div class="mapper-form-url-row">
+        <input type="url" name="sheet_url" id="sheetUrlInput" class="mapper-form-input"
+               value="{{ form_data.sheet_url }}"
+               placeholder="https://docs.google.com/..." required>
+        <button type="button" id="loadTabsBtn" class="btn-load-tabs">Load Tabs</button>
+      </div>
+      <p class="mapper-form-hint">Paste the full URL — the ID is extracted automatically.</p>
+    </div>
+
+    <div class="mapper-form-group" id="tabContainer">
+      <label class="mapper-form-label" for="tabSelect">Sheet tab<span class="req">*</span></label>
+      <select name="tab_name" id="tabSelect" class="mapper-form-select">
+        <option value="">— paste URL and click Load Tabs —</option>
+        {% if form_data.tab_name %}
+          <option value="{{ form_data.tab_name }}" selected>{{ form_data.tab_name }}</option>
+        {% endif %}
+      </select>
+      <span id="tabsStatus" class="mapper-tabs-status"></span>
+    </div>
+
+    <button type="submit" id="submitBtn" class="mapper-form-submit" disabled>Preview Sheet</button>
+  </form>
+</div>

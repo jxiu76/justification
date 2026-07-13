@@ -1,0 +1,98 @@
+{% extends "aipo_app/base.html" %}
+
+{% block title %}New Template Mapping — {{ expense_requirement.requirement_kind }}{% endblock %}
+
+{% block content %}
+<div style="padding: 2rem; max-width: 600px; margin: 0 auto;">
+    <h1 style="margin: 0.5rem 0 1.5rem;">New Template Mapping</h1>
+
+    {% if error %}
+        <p style="background: #fce8e6; padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem;">
+            {{ error }}
+        </p>
+    {% endif %}
+
+    {% if not tabs %}
+    {# ── Step 1: paste URL and pick template type ── #}
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="step" value="fetch">
+
+        <div style="margin-bottom: 1rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.25rem;">
+                Template name
+            </label>
+            <input type="text" name="name" value="{{ form_data.name }}"
+                   style="width:100%; padding:0.5rem; box-sizing:border-box;" required>
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.25rem;">
+                Template type
+            </label>
+            <select name="template_type" style="width:100%; padding:0.5rem;" required>
+                <option value="">— select —</option>
+                {% for value, label in template_types %}
+                    <option value="{{ value }}"
+                        {% if form_data.template_type == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.25rem;">
+                Google Sheet URL
+            </label>
+            <input type="url" name="sheet_url" value="{{ form_data.sheet_url }}"
+                   placeholder="https://docs.google.com/spreadsheets/d/…"
+                   style="width:100%; padding:0.5rem; box-sizing:border-box;" required>
+            <small style="color:#5f6368;">Paste the full URL. The Sheet ID will be extracted automatically.</small>
+        </div>
+
+        <button type="submit"
+                style="padding:0.5rem 1.25rem; background:#1a73e8; color:#fff; border:none; border-radius:4px; cursor:pointer;">Fetch Tabs</button>
+    </form>
+
+    {% else %}
+    {# ── Step 2: pick a tab and save ── #}
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="step" value="save">
+        <input type="hidden" name="name" value="{{ form_data.name }}">
+        <input type="hidden" name="template_type" value="{{ form_data.template_type }}">
+        <input type="hidden" name="sheet_url" value="{{ form_data.sheet_url }}">
+        <input type="hidden" name="sheet_id" value="{{ form_data.sheet_id }}">
+
+        <p style="margin-bottom:1rem; color:#5f6368;">
+            Found <strong>{{ tabs|length }}</strong> tab(s) in this spreadsheet.
+            Choose which tab contains the template:
+        </p>
+
+        <div style="margin-bottom: 1.5rem;">
+            <label style="display:block; font-weight:600; margin-bottom:0.25rem;">
+                Sheet tab
+            </label>
+            <select name="sheet_tab_name" style="width:100%; padding:0.5rem;" required>
+                <option value="">— select a tab —</option>
+                {% for tab in tabs %}
+                    <option value="{{ tab }}" {% if form_data.sheet_tab_name == tab %}selected{% endif %}>
+                        {{ tab }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="display:flex; gap:0.75rem;">
+            <a href="{% url 'template_mapping:mapping_create' checklist.id expense_requirement.id %}"
+               style="padding:0.5rem 1rem; border:1px solid #ccc; border-radius:4px; text-decoration:none; color:#333;">Back</a>
+            <button type="submit"
+                    style="padding:0.5rem 1.25rem; background:#1a73e8; color:#fff; border:none; border-radius:4px; cursor:pointer;">
+                Create &amp; Map Fields &rarr;
+            </button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

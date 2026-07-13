@@ -1,0 +1,219 @@
+{% extends 'aipo_app/base.html' %}
+{% block title %}Configure Checklist{% endblock %}
+
+{% block content %}
+<main class="page-wrap checklist-config-page">
+
+    <div class="page-header-row">
+        <div>
+            <h1 class="page-title">Configure Master Checklist</h1>
+            <p class="page-subtitle">Choose whether each requirement should be uploaded manually or generated from a mapped template.</p>
+        </div>
+    </div>
+
+    {% if expense_types %}
+        <form method="post" id="configForm">
+            {% csrf_token %}
+
+            <section class="card config-control-card">
+                <div>
+                    <h2 class="card-title">Expense Type</h2>
+                    <p class="config-help-text">Select an expense type to view and configure its document requirements.</p>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">Select Expense</label>
+                        <select class="form-input" name="expense_types" id="select-et">
+                            {% for et in expense_types %}
+                                <option value="{{ et.name }}">{{ et.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            {% for et in expense_types %}
+            <div id="{{ et.name }}-section" class="content-section">
+
+                <div class="config-section-header">
+                    <div>
+                        <h2 class="config-section-title">{{ et.name }}</h2>
+                        <p class="config-section-subtitle">Set the mode for each requirement below.</p>
+                    </div>
+
+                    <button type="submit" name="form_type" value="edit_config" class="config-edit-btn" title="Edit">Edit</button>
+                </div>
+
+                <div class="card config-table-card">
+                    <div style="overflow-x:auto;">
+                        <table class="pf-table config-table">
+                            <thead>
+                                <tr>
+                                    <th>Requirement Name</th>
+                                    <th style="width:190px;text-align:center;">Mode</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for er in et.requirements.all %}
+                                <tr>
+                                    <td>
+                                        <div class="requirement-name">{{ er.requirement_kind }}</div>
+                                    </td>
+                                    <td style="text-align:center;">
+                                        <label class="mode-toggle {% if er.is_automatable != 'upload' %}is-generate{% endif %}">
+                                            <input
+                                                type="checkbox"
+                                                name="{{ et.name }}___{{ er.requirement_kind }}"
+                                                {% if er.is_automatable != 'upload' %}checked{% endif %}
+                                                data-requirement-name="{{ er.requirement_kind }}"
+                                                data-upload-url="{% url 'set_requirement_upload' requirement_id=er.pk %}"
+                                                onchange="handleModeToggle(this, {{ er.pk }})"
+                                            >
+                                            <span class="mode-track">
+                                                <span class="mode-thumb"></span>
+                                                <span class="mode-label-upload">UPLOAD</span>
+                                                <span class="mode-label-generate">GENERATE</span>
+                                            </span>
+                                        </label>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="2" class="empty-table-message">
+                                        No requirements found for this expense type.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </form>
+
+        <div class="custom-modal-backdrop" id="uploadWarningBackdrop">
+            <div class="custom-confirm-modal">
+                <div class="custom-confirm-icon">!</div>
+                <h2 class="custom-confirm-title" id="uploadWarningTitle">Switch back to Upload?</h2>
+                <p class="custom-confirm-text">
+                    This requirement currently uses a generated template.
+                </p>
+                <p class="custom-confirm-text">
+                    Switching back to <strong>Upload</strong> will permanently delete the saved template associated with this requirement.
+                </p>
+                <p class="custom-confirm-muted">
+                    !! You will need to create a new template if you choose Generate again. !!
+                </p>
+                <div class="custom-confirm-actions">
+                    <button type="button" class="btn btn-secondary" onclick="cancelUploadSwitch()">Cancel</button>
+                    <button type="button" class="btn btn-danger-soft" onclick="confirmUploadSwitch()">Switch to Upload</button>
+                </div>
+            </div>
+        </div>
+
+    {% else %}
+        <section class="card">
+            <h2 class="card-title">No Requirements Found</h2>
+            <p class="page-subtitle" style="margin:0 0 14px;">
+                There are no extracted expense types yet.
+            </p>
+            <a href="{% url 'checklist_edit_list' checklist_id=checklist.pk %}" class="btn btn-primary">
+                Extract From List
+            </a>
+        </section>
+    {% endif %}
+
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dropdown = document.getElementById("select-et");
+const sections = document.querySelectorAll(".content-section");
+
+let pendingUploadCheckbox = null;
+
+function showSection(value) {
+    sections.forEach(section => section.hidden = true);
+    const target = document.getElementById(value + "-section");
+    if (target) target.hidden = false;
+}
+
+if (dropdown) {
+    dropdown.addEventListener("change", () => showSection(dropdown.value));
+    showSection(dropdown.value);
+}
+
+function getCSRFToken() {
+    return document.querySelector("[name=csrfmiddlewaretoken]").value;
+}
+
+function handleModeToggle(checkbox, requirementId) {
+    const toggle = checkbox.closest(".mode-toggle");
+
+    if (checkbox.checked) {
+        checkbox.checked = false;
+        toggle.classList.remove("is-generate");
+
+        const form = checkbox.closest("form");
+        let hidden = form.querySelector('input[name="configure_template_id"]');
+
+        if (!hidden) {
+            hidden = document.createElement("input");
+            hidden.type = "hidden";
+            hidden.name = "configure_template_id";
+            form.appendChild(hidden);
+        }
+
+        hidden.value = requirementId;
+        form.submit();
+        return;
+    }
+
+    pendingUploadCheckbox = checkbox;
+
+    checkbox.checked = true;
+    toggle.classList.add("is-generate");
+
+    document.getElementById("uploadWarningTitle").textContent =
+        `Switch "${checkbox.dataset.requirementName}" back to Upload?`;
+
+    document.getElementById("uploadWarningBackdrop").classList.add("active");
+}
+
+function cancelUploadSwitch() {
+    document.getElementById("uploadWarningBackdrop").classList.remove("active");
+    pendingUploadCheckbox = null;
+}
+
+function confirmUploadSwitch() {
+    if (!pendingUploadCheckbox) return;
+
+    const checkbox = pendingUploadCheckbox;
+    const toggle = checkbox.closest(".mode-toggle");
+
+    fetch(checkbox.dataset.uploadUrl, {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCSRFToken(),
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.ok) {
+            checkbox.checked = false;
+            toggle.classList.remove("is-generate");
+            document.getElementById("uploadWarningBackdrop").classList.remove("active");
+            pendingUploadCheckbox = null;
+        } else {
+            alert("Could not switch back to Upload.");
+        }
+    })
+    .catch(() => {
+        alert("Something went wrong.");
+    });
+}
+</script>
+{% endblock %}

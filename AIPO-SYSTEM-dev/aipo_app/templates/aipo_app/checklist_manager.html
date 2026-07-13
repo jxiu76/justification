@@ -1,0 +1,322 @@
+{% extends 'aipo_app/base.html' %}
+
+{% block title %}Checklists{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+
+    <div class="page-header-row">
+        <div>
+            <h1 class="page-title">Requirement Checklists</h1>
+            <p class="page-subtitle">Checklists define the requirements for each expense type in a project.</p>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+            <div class="alert {% if m.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <form method="GET" action="{% url 'checklist_manager' %}" id="searchForm" style="display:none;">
+        <input type="hidden" name="search_name" id="hName" value="{{ request.GET.search_name }}">
+        <input type="hidden" name="from_date" id="hStart" value="{{ request.GET.search_start }}">
+        <input type="hidden" name="to_date" id="hEnd" value="{{ request.GET.search_end }}">
+    </form>
+
+    <div class="mp-tabs-row">
+        <div class="mp-tab-actions">
+            <button class="mp-action-btn {% if request.GET.search_name or request.GET.search_start or request.GET.search_end %}mp-action-btn-active{% endif %}" id="btnFilter" type="button">Filter</button>
+        </div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+        <div style="overflow-x:auto;">
+            <table class="pf-table">
+                <thead>
+                    <tr>
+                        <th>Checklist Name</th>
+                        <th>Updated Date</th>
+                        <th>File Link</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in checklists %}
+                    <tr class="clickable-row" data-url="{% url 'checklist_template_config' checklist_id=c.pk %}">
+                        <td style="font-weight:600;">{{ c.file_name }}</td>
+                        <td style="color:#6e7d96;font-size:13px;">{{ c.updated_date|date:"M d, Y" }}</td>
+                        <td>
+                            <a href="https://docs.google.com/spreadsheets/d/{{ c.file_link }}" target="_blank" class="drive-link" onclick="event.stopPropagation()">Open File</a>
+                        </td>
+                        {% if c.projects.all %}
+                        <td>
+                            <span class="status-badge status-inactive">Used by {{ c.projects.all.count }} project{{ c.projects.all.count|pluralize }}</span>
+                        </td>
+                        {% else %}
+                        <td>
+                            <button type="button" class="checklist-delete-btn"
+                                    data-delete-url="{% url 'delete_checklist' c.pk %}"
+                                    data-name="{{ c.file_name }}"
+                                    onclick="event.stopPropagation(); openDeleteChecklistModal(this)">
+                                Delete
+                            </button>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" style="text-align:center;padding:2rem;color:#9ca3af;">No checklists yet/found. Click + to add one, or check your filters.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</main>
+
+<div id="popupBackdrop" style="display:none;position:fixed;inset:0;z-index:2999;"></div>
+
+<div id="filterPopup" class="mp-popup" style="display:none;">
+    <div class="mp-popup-head">
+        <span class="mp-popup-title">Filter Checklists</span>
+        <button class="mp-popup-close" id="filterClose" type="button">✕</button>
+    </div>
+    <div class="mp-popup-body">
+        <div class="mp-popup-field">
+            <label class="mp-popup-label">Checklist Name</label>
+            <input type="text" class="form-input" id="fName" placeholder="Search name..." value="{{ request.GET.search_name }}">
+        </div>
+        <div class="mp-popup-field">
+            <label class="mp-popup-label">From Date</label>
+            <input type="date" class="form-input" id="fStart" value="{{ request.GET.search_start }}">
+        </div>
+        <div class="mp-popup-field">
+            <label class="mp-popup-label">To Date</label>
+            <input type="date" class="form-input" id="fEnd" value="{{ request.GET.search_end }}">
+        </div>
+    </div>
+    <div class="mp-popup-foot">
+        <button class="mp-action-btn" id="filterClear" type="button">Clear</button>
+        <button class="mp-action-btn mp-action-btn-dark" id="filterApply" type="button">Apply</button>
+    </div>
+</div>
+
+<div class="modal" id="checklistModal">
+    <div class="modal-card checklist-modal-card">
+        <div class="modal-header">
+            <span class="modal-title">New Checklist</span>
+            <button class="sidebar-close" onclick="closeChecklistModal()">✕</button>
+        </div>
+
+        <form method="post" action="{% url 'checklist_manager' %}">
+            {% csrf_token %}
+
+            <div class="modal-body">
+                {{ checklist_form.non_field_errors }}
+
+                {% if checklist_error %}
+                    <div class="alert alert-error" style="margin:0;">{{ checklist_error }}</div>
+                {% endif %}
+
+                <div class="modal-field">
+                    <label class="form-label" style="text-align:left;">{{checklist_form.file_link.label}}</label>
+                    {{checklist_form.file_link}}
+                    <p class="modal-help-text">
+                        Paste the selected Google Sheet link section for the file containing the requirements checklist.
+                    </p>
+                </div>
+                <div class="modal-field">
+                    <label class="form-label" style="text-align:left;">{{checklist_form.updated_date.label}}</label>
+                    {{checklist_form.updated_date}}
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeChecklistModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" name="form_type" value="checklist" id="checklistCreateBtn">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="overlay" id="checklistOverlay" onclick="closeChecklistModal()"></div>
+
+<div class="custom-modal-backdrop" id="deleteChecklistModal">
+    <div class="custom-confirm-modal">
+        <div class="custom-confirm-icon">!</div>
+        <h2 class="custom-confirm-title">Delete this checklist?</h2>
+        <p class="custom-confirm-text" id="deleteChecklistText">This can't be undone.</p>
+        <form method="post" id="deleteChecklistForm">
+            {% csrf_token %}
+            <div class="custom-confirm-actions">
+                <button type="button" class="btn btn-secondary" id="cancelDeleteChecklist">Cancel</button>
+                <button type="submit" class="btn btn-danger-soft">Delete</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<button class="fab" onclick="openChecklistModal()" aria-label="New Checklist">+</button>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openChecklistModal() {
+    document.getElementById("checklistModal").classList.add("active");
+    document.getElementById("checklistOverlay").classList.add("active");
+}
+
+function closeChecklistModal() {
+    document.getElementById("checklistModal").classList.remove("active");
+    document.getElementById("checklistOverlay").classList.remove("active");
+}
+
+function openDeleteChecklistModal(btn) {
+    document.getElementById('deleteChecklistText').textContent =
+        'Delete "' + btn.dataset.name + '"? This can\'t be undone.';
+    document.getElementById('deleteChecklistForm').action = btn.dataset.deleteUrl;
+    document.getElementById('deleteChecklistModal').classList.add('active');
+}
+
+function closeDeleteChecklistModal() {
+    document.getElementById('deleteChecklistModal').classList.remove('active');
+}
+
+function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+}
+
+function getSheetInput() {
+    return document.querySelector('#checklistModal input[name$="file_link"], #checklistModal input[name="file_link"]');
+}
+
+function readSheetTabs() {
+    const input = getSheetInput();
+    const tabsBox = document.getElementById("tabsBox");
+    const tabsList = document.getElementById("tabsList");
+
+    if (!input || !input.value.trim()) {
+        tabsBox.style.display = "block";
+        tabsList.innerHTML = `<div class="tabs-message tabs-error">Please paste a Google Sheet link first.</div>`;
+        return;
+    }
+
+    tabsBox.style.display = "block";
+    tabsList.innerHTML = `<div class="tabs-message">Reading tabs...</div>`;
+
+    fetch("{% url 'home' %}", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-CSRFToken": getCookie("csrftoken"),
+        },
+        body: new URLSearchParams({
+            sheet_url: input.value.trim()
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (!data.ok) {
+            tabsList.innerHTML = `<div class="tabs-message tabs-error">${data.error}</div>`;
+            return;
+        }
+
+        if (!data.tabs.length) {
+            tabsList.innerHTML = `<div class="tabs-message">No tabs found.</div>`;
+            return;
+        }
+
+        tabsList.innerHTML = "";
+
+        data.tabs.forEach((tab, index) => {
+            const item = document.createElement("label");
+            item.className = "sheet-tab-option";
+            item.innerHTML = `
+                <input type="radio" name="sheet_tab" value="${tab}" ${index === 0 ? "checked" : ""} required>
+                <span>${tab}</span>
+            `;
+            tabsList.appendChild(item);
+        });
+    })
+    .catch(error => {
+        tabsList.innerHTML = `<div class="tabs-message tabs-error">${error}</div>`;
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    {% if checklist_error %}
+        openChecklistModal();
+    {% endif %}
+
+    document.querySelectorAll('.clickable-row').forEach(row => {
+        row.addEventListener('dblclick', function () {
+            window.location.href = this.dataset.url;
+        });
+    });
+
+    document.getElementById('cancelDeleteChecklist').addEventListener('click', closeDeleteChecklistModal);
+
+    let activePopup = null;
+
+    function openPopup(popupEl, anchorEl) {
+        closePopup();
+        activePopup = popupEl;
+        document.getElementById('popupBackdrop').style.display = 'block';
+        popupEl.style.display = 'block';
+
+        const r = anchorEl.getBoundingClientRect();
+        popupEl.style.position = 'fixed';
+        popupEl.style.top = (r.bottom + 6) + 'px';
+
+        const popW = popupEl.offsetWidth || 260;
+        let left = r.right - popW;
+        if (left < 8) left = 8;
+
+        popupEl.style.left = left + 'px';
+        popupEl.style.right = 'auto';
+    }
+
+    function closePopup() {
+        if (activePopup) {
+            activePopup.style.display = 'none';
+            activePopup = null;
+        }
+
+        document.getElementById('popupBackdrop').style.display = 'none';
+    }
+
+    document.getElementById('popupBackdrop').addEventListener('click', closePopup);
+
+    document.getElementById('btnFilter').addEventListener('click', function (e) {
+        e.stopPropagation();
+        openPopup(document.getElementById('filterPopup'), this);
+    });
+
+    document.getElementById('filterClose').addEventListener('click', closePopup);
+
+    document.getElementById('filterApply').addEventListener('click', function () {
+        document.getElementById('hName').value   = document.getElementById('fName').value;
+        document.getElementById('hStart').value  = document.getElementById('fStart').value;
+        document.getElementById('hEnd').value    = document.getElementById('fEnd').value;
+        document.getElementById('searchForm').submit();
+    });
+
+    document.getElementById('filterClear').addEventListener('click', function () {
+        window.location.href = '{% url "checklist_manager" %}';
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closePopup();
+            closeChecklistModal();
+            closeDeleteChecklistModal();
+        }
+    });
+});
+</script>
+{% endblock %}

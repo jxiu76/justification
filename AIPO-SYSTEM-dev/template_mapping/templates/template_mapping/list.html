@@ -1,0 +1,92 @@
+{% extends "aipo_app/base.html" %}
+
+{% block title %}Template Mappings — {{ expense_requirement.requirement_kind }}{% endblock %}
+
+{% block content %}
+<div style="padding: 2rem; max-width: 800px; margin: 0 auto;">
+    <div style="margin-bottom: 1.5rem;">
+        <a href="{% url 'checklist_template_config' checklist.id %}" style="font-size: 0.875rem;">{{ checklist.file_name }}</a>
+        <h1 style="margin: 0.25rem 0 1rem;">Template Mappings — {{ expense_requirement.requirement_kind }}</h1>
+
+        {# ── "Add new template" card ── #}
+        <div style="border: 1px solid #e0e0e0; border-radius: 6px; padding: 1rem 1.25rem; background: #f8f9fa;">
+            <p style="margin: 0 0 0.75rem; font-weight: 600;">Add a new template</p>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-start;">
+
+                {# Primary: visual mapper #}
+                <a href="{% url 'template_mapping:interactive_mapper' %}?checklist_id={{ checklist.id }}&expense_requirement_id={{ expense_requirement.id }}"
+                   style="display: flex; flex-direction: column; padding: 0.75rem 1.1rem;
+                          background: #1a73e8; color: #fff; text-decoration: none;
+                          border-radius: 5px; min-width: 200px;">
+                    <span style="font-size: 1rem; font-weight: 700;">&#x1F5B1; Visual Mapper</span>
+                    <span style="font-size: 0.775rem; opacity: 0.9; margin-top: 0.2rem;">
+                        Click cells in the sheet to assign fields — no cell references needed
+                    </span>
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p style="background: {% if message.tags == 'error' %}#fce8e6{% else %}#e6f4ea{% endif %}; padding: 0.75rem 1rem; border-radius: 4px; margin-bottom: 1rem;">
+                {{ message }}
+            </p>
+        {% endfor %}
+    {% endif %}
+
+    {% if mappings %}
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="border-bottom: 2px solid #e0e0e0; text-align: left;">
+                    <th style="padding: 0.5rem 0.75rem;">Name</th>
+                    <th style="padding: 0.5rem 0.75rem;">Format</th>
+                    <th style="padding: 0.5rem 0.75rem;">Tab</th>
+                    <th style="padding: 0.5rem 0.75rem;">Fields mapped</th>
+                    <th style="padding: 0.5rem 0.75rem;">Active</th>
+                    <th style="padding: 0.5rem 0.75rem;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in mappings %}
+                <tr style="border-bottom: 1px solid #f0f0f0;">
+                    <td style="padding: 0.5rem 0.75rem; font-weight: 600;">{{ m.name }}</td>
+                    <td style="padding: 0.5rem 0.75rem;">{{ m.get_file_format_display }}</td>
+                    <td style="padding: 0.5rem 0.75rem; font-family: monospace;">{{ m.sheet_tab_name }}</td>
+                    <td style="padding: 0.5rem 0.75rem;">{{ m.field_mappings|length }}</td>
+                    <td style="padding: 0.5rem 0.75rem;">{% if m.is_active %}✓{% else %}—{% endif %}</td>
+                    <td style="padding: 0.5rem 0.75rem; white-space: nowrap;">
+                        <a href="{% url 'template_mapping:interactive_mapper_edit' m.id %}"
+                           style="padding: 0.25rem 0.6rem; background: #1a73e8; color: #fff;
+                                  text-decoration: none; border-radius: 3px; font-size: 0.8rem;
+                                  white-space: nowrap;">
+                            Visual Map
+                        </a> &nbsp;
+                        <a href="{% url 'template_mapping:mapping_fields' m.id %}">Fields</a> &nbsp;
+                        <a href="{% url 'template_mapping:mapping_edit' m.id %}">Edit</a> &nbsp;
+                        <a href="{% url 'template_mapping:mapping_json' m.id %}" target="_blank">JSON</a> &nbsp;
+                        <form method="post" action="{% url 'template_mapping:mapping_delete' m.id %}"
+                              style="display:inline;"
+                              onsubmit="return confirm('Delete \'{{ m.name }}\'?')">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    style="background:none;border:none;color:#d93025;cursor:pointer;padding:0;font-size:inherit;">
+                                Delete
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="color: #5f6368;">
+            No templates yet.
+            <a href="{% url 'template_mapping:interactive_mapper' %}?checklist_id={{ checklist.id }}&expense_requirement_id={{ expense_requirement.id }}">
+                Create one with the Visual Mapper
+            </a>.
+        </p>
+    {% endif %}
+</div>
+{% endblock %}

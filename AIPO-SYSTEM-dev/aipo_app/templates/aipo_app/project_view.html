@@ -1,0 +1,425 @@
+{% extends 'aipo_app/base.html' %}
+
+{% block title %}{{ project.name }}{% endblock %}
+
+{% block content %}
+<main class="page-wrap">
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert {% if message.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">
+            {{ message }}
+        </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="page-header-row">
+        <div>
+            <h1 class="page-title">{{ project.name }}</h1>
+        </div>
+        <div style="display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" onclick="openEditProjectModal()">Edit Project</button>
+
+            {% if project.drive_link %}
+            <a href="https://drive.google.com/drive/folders/{{ project.drive_link }}" target="_blank" class="btn btn-secondary">📁 Open Drive</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="card">
+        <h2 class="card-title">Project Details</h2>
+        <div class="info-box">
+            <div class="info-row">
+                <div class="info-label">Leader</div>
+                <div class="info-value">{{ project.leader }}</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Status</div>
+                <div class="info-value">
+                    {% if project.status == 'ongoing' %}
+                        <span class="status-badge status-active">Ongoing</span>
+                    {% else %}
+                        <span class="status-badge status-inactive">Ended</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Date Created</div>
+                <div class="info-value">{{ project.date_created|date:"F d, Y" }}</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Duration</div>
+                <div class="info-value">{{ project.start_date|date:"F d, Y" }} to {% if project.end_date %}{{ project.end_date|date:"F d, Y" }}{% else %}--{% endif %}</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">Description</div>
+                <div class="info-value">{{ project.details }}</div>
+            </div>
+        </div>
+    </section>
+
+    <div class="overlay" id="newReportingPeriodOverlay" onclick="closeReportingPeriodModal()"></div>
+    <div class="overlay" id="newExpenseOverlay" onclick="closeExpenseModal()"></div>
+    <div class="overlay" id="editReportingPeriodOverlay" onclick="closeEditReportingPeriodModal()"></div>
+    <div class="overlay" id="editProjectOverlay" onclick="closeEditProjectModal()"></div>
+
+    <!-- Row of buttons below the Project Details card -->
+    <div class="page-header-row">
+        <!-- Left -->
+        <button type="button" class="btn btn-secondary" onclick="openReportingPeriodModal()">
+            + Create Reporting Period
+        </button>
+
+        <!-- Right -->
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            {% if reporting_periods %}
+
+            <button type="button" class="btn btn-secondary" onclick="openExpenseModal()">+ Add Expense</button>
+            <button type="button" class="btn btn-secondary" onclick="openEditReportingPeriodModal()">Edit Reporting Period</button>
+
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Choose Reporting Period Dropdown -->
+    {% if reporting_periods %}
+
+        <select class="form-input" name="reporting_periods" id="select-rp">
+            {% for rp in reporting_periods %}
+                <option value="{{ rp.name }}">{{ rp.name }} ({{ rp.beginning_date|date:"M d, Y" }} - {{ rp.end_date|date:"M d, Y" }})</option>
+            {% endfor %}
+        </select>
+
+    {% endif %}
+
+    <div class="modal" id="reportingPeriodModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="modal-title">New Reporting Period</span>
+                <button class="sidebar-close" onclick="closeReportingPeriodModal()" >✕</button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="modal-field">
+                        <label class="form-label">{{ reporting_period_form.name.label }}</label>
+                        {{ reporting_period_form.name }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ reporting_period_form.beginning_date.label }}</label>
+                        {{ reporting_period_form.beginning_date }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ reporting_period_form.end_date.label }}</label>
+                        {{ reporting_period_form.end_date }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeReportingPeriodModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary"  name="form_type" value="newreportingperiod">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="expenseModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="modal-title" id="TitleRPforNewExpense">New Expense for </span>
+                <button class="sidebar-close" onclick="closeExpenseModal()" >✕</button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" id="targetRPforExpense" name="targetRPforExpense" placeholder="Awaiting">
+                <div class="modal-body">
+                    <div class="modal-field">
+                        <label class="form-label">{{ project_expense_form.name.label }}</label>
+                        {{ project_expense_form.name }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ project_expense_form.expense_type.label }}</label>
+                        {{ project_expense_form.expense_type }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ project_expense_form.beginning_date.label }}</label>
+                        {{ project_expense_form.beginning_date }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ project_expense_form.end_date.label }}</label>
+                        {{ project_expense_form.end_date }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeExpenseModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary"  name="form_type" value="newexpense">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="editReportingPeriodModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="modal-title" id="TitleEditRPInput">Edit Reporting Period</span>
+                <button class="sidebar-close" onclick="closeEditReportingPeriodModal()" >✕</button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" id="targetEditRP" name="targetEditRP" placeholder="Awaiting">
+                <div class="modal-body">
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_reporting_period_form.new_name.label }}</label>
+                        <input type="text" class="form-input" name="{{ edit_reporting_period_form.new_name.html_name }}" id="{{ edit_reporting_period_form.new_name.id_for_label }}">
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_reporting_period_form.new_bd.label }}</label>
+                        <input type="date" class="form-input" name="{{ edit_reporting_period_form.new_bd.html_name }}" id="{{ edit_reporting_period_form.new_bd.id_for_label }}">
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_reporting_period_form.new_ed.label }}</label>
+                        <input type="date" class="form-input" name="{{ edit_reporting_period_form.new_ed.html_name }}" id="{{ edit_reporting_period_form.new_ed.id_for_label }}">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a id="killSwitch" href="waiting"><button type="button" class="btn btn-danger" onclick="return confirm('Are you sure you want to delete this reporting period?')">Delete</button></a>
+                    <button type="button" class="btn btn-secondary" onclick="closeEditReportingPeriodModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary"  name="form_type" value="editreportingperiod">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if reporting_periods %}
+        <input type="hidden" id="projectIDinput" value="{{project.pk}}">
+        {% for rp in reporting_periods %}
+            <div id="{{rp.name}}-section" class="content-section">
+                <input type="hidden" id="{{rp.name}}-IDinput" value="{{rp.pk}}">
+                <input type="hidden" id="{{rp.name}}-nameIn" value="{{rp.name}}">
+                <input type="hidden" id="{{rp.name}}-bdIn" value="{{rp.beginning_date|date:'Y-m-d'}}">
+                <input type="hidden" id="{{rp.name}}-edIn" value="{{rp.end_date|date:'Y-m-d'}}">
+                <div class="card" style="padding:0;overflow:hidden; margin-top:18px;">
+                    <div style="overflow-x:auto;">
+                        <table class="pf-table">
+                        {% if rp.expenses.all %}
+                            <thead>
+                                <tr>
+                                    <th>Project Expense Name</th>
+                                    <th>Expense Type</th>
+                                    <th>Last Updated At</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            {% for p_expense in rp.expenses.all %}
+                            <tr class="clickable-row" style="cursor:pointer;" data-url="{% url 'expense_view' project.pk p_expense.pk %}">
+                                <td>{{ p_expense.name }}</td>
+                                <td>{{ p_expense.expense_type }}</td>
+                                <td>{{ p_expense.updated_date|date:"M d, Y" }}</td>
+                                <td>
+                                    <form method="get"
+                                        action="{% url 'delete_project_expense' project.pk rp.pk p_expense.pk %}"
+                                        onsubmit="return confirm('Are you sure you want to delete this expense?')">
+
+                                        <button type="submit" class="btn btn-danger btn-sm">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                                <!--Will need to work on a delete button for reporting period here-->
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="4" style="text-align:center;padding:2rem;color:#9ca3af;">No Expenses Here...Create One</td>
+                            </tr>
+                        {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <!--<p>You really need to make a reporting period to view the expenses section...</p>-->
+    {% endif %}
+
+    <!--Another popup, allow project edit details if status is still 'ongoing', otherwise gray out or delete the button-->
+    <div class="modal" id="editProjectModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="modal-title">Edit Project Details</span>
+                <button type="button" class="sidebar-close" onclick="closeEditProjectModal()">✕</button>
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_project_form.name.label }}</label>
+                        {{ edit_project_form.name }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_project_form.leader.label }}</label>
+                        {{ edit_project_form.leader }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_project_form.start_date.label }}</label>
+                        {{ edit_project_form.start_date }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_project_form.end_date.label }}</label>
+                        {{ edit_project_form.end_date }}
+                    </div>
+
+                    <div class="modal-field">
+                        <label class="form-label">{{ edit_project_form.details.label }}</label>
+                        {{ edit_project_form.details }}
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeEditProjectModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary" name="form_type" value="editproject">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="danger-actions">
+        <!--The END button sets the end date, which also will disappear when the status is no longer 'ongoing'-->
+        {% if project.status == 'ongoing' %}
+        <a href="{% url 'end_project_today' project.pk %}"
+        class="btn btn-danger"
+        onclick="return confirm('Are you sure you want to end this project?')">
+            End Project
+        </a>
+        {% endif %}
+         <!--Deleting a project should have a popup to warn them of the action before proceeding to the given url-->
+        <a href="{% url 'delete_project' project.pk %}"
+        class="btn btn-danger"
+        onclick="return confirm('Are you sure you want to permanently delete this project? This action cannot be undone.')">
+            Delete Project
+        </a>
+    </div>
+
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dropdown = document.getElementById("select-rp");
+const sections = document.querySelectorAll(".content-section");
+const editRPInput = document.getElementById("targetEditRP");
+const hiddenProjectPK = document.getElementById("projectIDinput");
+const TitleEditRPInput = document.getElementById("TitleEditRPInput");
+const DeleteRPLink = document.getElementById("killSwitch");
+const editNameField = document.getElementById("{{ edit_reporting_period_form.new_name.id_for_label }}");
+const editBDField = document.getElementById("{{ edit_reporting_period_form.new_bd.id_for_label }}");
+const editEDField = document.getElementById("{{ edit_reporting_period_form.new_ed.id_for_label }}");
+const RPforNewExpense = document.getElementById("targetRPforExpense");
+const TitleRPforNewExpense = document.getElementById("TitleRPforNewExpense");
+
+function showSection(value) {
+    sections.forEach(section => section.hidden = true);
+
+    const target = document.getElementById(value + "-section");
+    if (target) target.hidden = false;
+}
+
+function changeEditRP(value){
+    editRPInput.value = value;
+    TitleEditRPInput.innerText = "Edit Reporting Period '" + value + "'";
+    const hiddenRPPK = document.getElementById(value + "-IDinput")
+    const hiddenRPname = document.getElementById(value + "-nameIn")
+    const hiddenRPbd = document.getElementById(value + "-bdIn")
+    const hiddenRPed = document.getElementById(value + "-edIn")
+    DeleteRPLink.setAttribute('href', "/project/" + hiddenProjectPK.value + "/reporting_period/" + hiddenRPPK.value + "/delete");
+    editNameField.setAttribute('value', hiddenRPname.value);
+    editBDField.setAttribute('value', hiddenRPbd.value);
+    editEDField.setAttribute('value', hiddenRPed.value);
+}
+
+function changeRPforNewExpense(value){
+    RPforNewExpense.value = value;
+    TitleRPforNewExpense.innerText = "New Expense for " + value;
+}
+
+if (dropdown) {
+    dropdown.addEventListener("change", () => showSection(dropdown.value));
+    dropdown.addEventListener("change", () => changeEditRP(dropdown.value));
+    dropdown.addEventListener("change", () => changeRPforNewExpense(dropdown.value));
+    showSection(dropdown.value);
+    changeEditRP(dropdown.value);
+    changeRPforNewExpense(dropdown.value);
+}
+
+function openReportingPeriodModal() {
+    document.getElementById("reportingPeriodModal").classList.add("active");
+    document.getElementById("newReportingPeriodOverlay").classList.add("active");
+}
+
+function closeReportingPeriodModal() {
+    document.getElementById("reportingPeriodModal").classList.remove("active");
+    document.getElementById("newReportingPeriodOverlay").classList.remove("active");
+}
+
+function openEditReportingPeriodModal() {
+    document.getElementById("editReportingPeriodModal").classList.add("active");
+    document.getElementById("editReportingPeriodOverlay").classList.add("active");
+}
+
+function closeEditReportingPeriodModal() {
+    document.getElementById("editReportingPeriodModal").classList.remove("active");
+    document.getElementById("editReportingPeriodOverlay").classList.remove("active");
+}
+
+function openExpenseModal() {
+    document.getElementById("expenseModal").classList.add("active");
+    document.getElementById("newExpenseOverlay").classList.add("active");
+}
+
+function closeExpenseModal() {
+    document.getElementById("expenseModal").classList.remove("active");
+    document.getElementById("newExpenseOverlay").classList.remove("active");
+}
+
+document.querySelectorAll('.mp-status-tab[data-cat]').forEach(tab => {
+    tab.addEventListener('click', function () {
+        const cat = this.dataset.cat;
+        const url = new URL(window.location.href);
+        if (cat) {
+            url.searchParams.set('category', cat);
+        } else {
+            url.searchParams.delete('category');
+        }
+        window.location.href = url.toString();
+    });
+});
+
+document.querySelectorAll('.clickable-row').forEach(row => {
+        row.addEventListener('dblclick', function () {
+            window.location.href = this.dataset.url;
+        });
+    });
+
+function openEditProjectModal() {
+    document.getElementById("editProjectModal").classList.add("active");
+    document.getElementById("editProjectOverlay").classList.add("active");
+}
+
+function closeEditProjectModal() {
+    document.getElementById("editProjectModal").classList.remove("active");
+    document.getElementById("editProjectOverlay").classList.remove("active");
+}
+</script>
+{% endblock %}
